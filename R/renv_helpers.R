@@ -200,9 +200,7 @@ renv2nix <- function(
         )
       ) {
         repo_pkgs[[renv_lock_pkg_names[i]]] <- renv_lock$Packages[[i]]
-      } else if (
-        isTRUE(remote_host %in% c("api.github.com", "gitlab.com"))
-      ) {
+      } else if (isTRUE(remote_host %in% c("api.github.com", "gitlab.com"))) {
         remote_pkgs[[renv_lock_pkg_names[i]]] <- renv_lock$Packages[[i]]
       } else {
         # unsupported_pkgs[[renv_lock_pkg_names[i]]] <- renv_lock$Packages[[i]]
