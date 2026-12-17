@@ -62,6 +62,10 @@ testthat::test_that("available_df() falls back to the shipped copy when offline"
 
   testthat::expect_equal(
     available_df(),
-    utils::read.csv(system.file("extdata", "available_df.csv", package = "nixr"))
+    utils::read.csv(system.file(
+      "extdata",
+      "available_df.csv",
+      package = "nixr"
+    ))
   )
 })

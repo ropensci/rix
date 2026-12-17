@@ -168,7 +168,8 @@ is_integerish <- function(x, tol = .Machine$double.eps^0.5) {
   stopifnot(
     "`x` must be numeric." = is.numeric(x),
     "`tol` must be a positive numeric scalar." = is.numeric(tol) &&
-      length(tol) == 1L && tol > 0
+      length(tol) == 1L &&
+      tol > 0
   )
   return(abs(x - round(x)) < tol)
 }

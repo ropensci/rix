@@ -248,7 +248,8 @@ try_get_request <- function(url, handle, extra_diagnostics = NULL) {
       length(url) == 1L,
     "`extra_diagnostics` must be NULL or character." = is.null(
       extra_diagnostics
-    ) || is.character(extra_diagnostics)
+    ) ||
+      is.character(extra_diagnostics)
   )
   tryCatch(
     {
@@ -410,7 +411,8 @@ read_renv_lock <- function(renv_lock_path = "renv.lock") {
   stopifnot(
     "`renv_lock_path` must be a character scalar." = is.character(
       renv_lock_path
-    ) && length(renv_lock_path) == 1L
+    ) &&
+      length(renv_lock_path) == 1L
   )
   if (!file.exists(renv_lock_path)) {
     stop(renv_lock_path, " does not exist!")
@@ -550,7 +552,8 @@ renv_lock_r_ver <- function(renv_lock, override_r_ver = NULL) {
     "`renv_lock` must be a list." = is.list(renv_lock),
     "`override_r_ver` must be NULL or a character scalar." = is.null(
       override_r_ver
-    ) || (is.character(override_r_ver) && length(override_r_ver) == 1L)
+    ) ||
+      (is.character(override_r_ver) && length(override_r_ver) == 1L)
   )
   if (is.null(override_r_ver)) {
     renv_lock$R$Version
@@ -558,4 +561,3 @@ renv_lock_r_ver <- function(renv_lock, override_r_ver = NULL) {
     override_r_ver
   }
 }
-

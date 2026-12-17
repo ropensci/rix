@@ -9,9 +9,17 @@
 #' @export
 fetchgit <- function(git_pkg, ..., .depth = 0L) {
   stopifnot(
-    "`git_pkg` must be a list with package_name, repo_url and commit." = is.list(git_pkg) && all(c("package_name", "repo_url", "commit") %in% names(git_pkg)),
-    "`git_pkg$private` must be NULL or a logical scalar." = is.null(git_pkg$private) || (is.logical(git_pkg$private) && length(git_pkg$private) == 1L),
-    "`.depth` must be a non-negative integer scalar." = is.numeric(.depth) && length(.depth) == 1L && .depth >= 0L,
+    "`git_pkg` must be a list with package_name, repo_url and commit." = is.list(
+      git_pkg
+    ) &&
+      all(c("package_name", "repo_url", "commit") %in% names(git_pkg)),
+    "`git_pkg$private` must be NULL or a logical scalar." = is.null(
+      git_pkg$private
+    ) ||
+      (is.logical(git_pkg$private) && length(git_pkg$private) == 1L),
+    "`.depth` must be a non-negative integer scalar." = is.numeric(.depth) &&
+      length(.depth) == 1L &&
+      .depth >= 0L,
     "Remote dependency recursion exceeded 10 levels." = .depth <= 10L
   )
   package_name <- git_pkg$package_name
@@ -95,13 +103,19 @@ generate_git_nix_expression <- function(
   private = FALSE
 ) {
   stopifnot(
-    "`package_name` must be a character scalar." = is.character(package_name) && length(package_name) == 1L,
-    "`repo_url` must be a character scalar." = is.character(repo_url) && length(repo_url) == 1L,
-    "`commit` must be a character scalar." = is.character(commit) && length(commit) == 1L,
-    "`sri_hash` must be a character scalar." = is.character(sri_hash) && length(sri_hash) == 1L,
-    "`imports` must be a character scalar." = is.character(imports) && length(imports) == 1L,
+    "`package_name` must be a character scalar." = is.character(package_name) &&
+      length(package_name) == 1L,
+    "`repo_url` must be a character scalar." = is.character(repo_url) &&
+      length(repo_url) == 1L,
+    "`commit` must be a character scalar." = is.character(commit) &&
+      length(commit) == 1L,
+    "`sri_hash` must be a character scalar." = is.character(sri_hash) &&
+      length(sri_hash) == 1L,
+    "`imports` must be a character scalar." = is.character(imports) &&
+      length(imports) == 1L,
     "`remotes` must be NULL or a list." = is.null(remotes) || is.list(remotes),
-    "`private` must be a logical scalar." = is.logical(private) && length(private) == 1L
+    "`private` must be a logical scalar." = is.logical(private) &&
+      length(private) == 1L
   )
   # If there are remote dependencies, pass this string
   flag_remote_deps <- if (is.list(remotes) && length(remotes) == 0) {
@@ -203,7 +217,9 @@ fetchzip <- function(archive_pkg, sri_hash = NULL) {
   stopifnot(
     "`archive_pkg` must be a character scalar of the form package@version." = is.character(
       archive_pkg
-    ) && length(archive_pkg) == 1L && grepl("^[^@]+@[^@]+$", archive_pkg),
+    ) &&
+      length(archive_pkg) == 1L &&
+      grepl("^[^@]+@[^@]+$", archive_pkg),
     "`sri_hash` must be NULL or a character scalar." = is.null(sri_hash) ||
       (is.character(sri_hash) && length(sri_hash) == 1L)
   )
@@ -261,7 +277,8 @@ remove_base <- function(list_imports) {
   stopifnot(
     "`list_imports` must be NULL or a character vector." = is.null(
       list_imports
-    ) || is.character(list_imports)
+    ) ||
+      is.character(list_imports)
   )
   imports_nobase <- gsub(
     paste0(
@@ -558,7 +575,9 @@ fetchlocals <- function(local_r_pkgs) {
 fetchgits <- function(git_pkgs, ..., .depth = 0L) {
   stopifnot(
     "`git_pkgs` must be a list." = is.list(git_pkgs),
-    "`.depth` must be a non-negative integer scalar." = is.numeric(.depth) && length(.depth) == 1L && .depth >= 0L,
+    "`.depth` must be a non-negative integer scalar." = is.numeric(.depth) &&
+      length(.depth) == 1L &&
+      .depth >= 0L,
     "Remote dependency recursion exceeded 10 levels." = .depth <= 10L
   )
   # Check if ignore_remotes_cache was passed
@@ -650,7 +669,8 @@ fetchzips <- function(archive_pkgs) {
   stopifnot(
     "`archive_pkgs` must be NULL or a character vector." = is.null(
       archive_pkgs
-    ) || is.character(archive_pkgs)
+    ) ||
+      is.character(archive_pkgs)
   )
   if (is.null(archive_pkgs)) {
     "" # Empty character in case the user doesn't need any packages from the CRAN archives.
@@ -679,7 +699,8 @@ fetchpkgs <- function(git_pkgs, archive_pkgs, ...) {
       is.list(git_pkgs),
     "`archive_pkgs` must be NULL or a character vector." = is.null(
       archive_pkgs
-    ) || is.character(archive_pkgs)
+    ) ||
+      is.character(archive_pkgs)
   )
   args <- list(...)
   ignore_remotes_cache <- if (!is.null(args$ignore_remotes_cache)) {
@@ -719,10 +740,14 @@ get_commit_date <- function(
   base_url = NULL
 ) {
   stopifnot(
-    "`repo` must be a character scalar." = is.character(repo) && length(repo) == 1L,
-    "`commit_sha` must be a character scalar." = is.character(commit_sha) && length(commit_sha) == 1L,
-    "`platform` must be a character scalar." = is.character(platform) && length(platform) == 1L,
-    "`base_url` must be NULL or a character scalar." = is.null(base_url) || (is.character(base_url) && length(base_url) == 1L)
+    "`repo` must be a character scalar." = is.character(repo) &&
+      length(repo) == 1L,
+    "`commit_sha` must be a character scalar." = is.character(commit_sha) &&
+      length(commit_sha) == 1L,
+    "`platform` must be a character scalar." = is.character(platform) &&
+      length(platform) == 1L,
+    "`base_url` must be NULL or a character scalar." = is.null(base_url) ||
+      (is.character(base_url) && length(base_url) == 1L)
   )
   # Construct API URL based on platform
   if (platform == "github") {
@@ -813,11 +838,13 @@ get_commit_date <- function(
 #' @export
 download_all_commits <- function(repo, date) {
   stopifnot(
-    "`repo` must be a character scalar." = is.character(repo) && length(repo) == 1L
+    "`repo` must be a character scalar." = is.character(repo) &&
+      length(repo) == 1L
   )
   if (!missing(date)) {
     stopifnot(
-      "`date` must be a character scalar." = is.character(date) && length(date) == 1L
+      "`date` must be a character scalar." = is.character(date) &&
+        length(date) == 1L
     )
   }
   base_url <- paste0("https://api.github.com/repos/", repo, "/commits")
@@ -1036,8 +1063,12 @@ get_cache_file <- function() {
 #' @export
 fetch_py_git <- function(git_pkg, py_ver_attr, ...) {
   stopifnot(
-    "`git_pkg` must be a list with package_name, repo_url and commit." = is.list(git_pkg) && all(c("package_name", "repo_url", "commit") %in% names(git_pkg)),
-    "`py_ver_attr` must be a character scalar." = is.character(py_ver_attr) && length(py_ver_attr) == 1L
+    "`git_pkg` must be a list with package_name, repo_url and commit." = is.list(
+      git_pkg
+    ) &&
+      all(c("package_name", "repo_url", "commit") %in% names(git_pkg)),
+    "`py_ver_attr` must be a character scalar." = is.character(py_ver_attr) &&
+      length(py_ver_attr) == 1L
   )
   package_name <- git_pkg$package_name
   repo_url <- git_pkg$repo_url
@@ -1156,8 +1187,10 @@ fetch_py_git <- function(git_pkg, py_ver_attr, ...) {
 #' @export
 fetch_py_gits <- function(git_pkgs, py_ver_attr, ...) {
   stopifnot(
-    "`git_pkgs` must be NULL or a list." = is.null(git_pkgs) || is.list(git_pkgs),
-    "`py_ver_attr` must be a character scalar." = is.character(py_ver_attr) && length(py_ver_attr) == 1L
+    "`git_pkgs` must be NULL or a list." = is.null(git_pkgs) ||
+      is.list(git_pkgs),
+    "`py_ver_attr` must be a character scalar." = is.character(py_ver_attr) &&
+      length(py_ver_attr) == 1L
   )
   if (is.null(git_pkgs)) {
     return("")
@@ -1182,8 +1215,12 @@ fetch_py_gits <- function(git_pkgs, py_ver_attr, ...) {
 #' @export
 fetch_pypi <- function(pkg_descriptor, py_ver_attr, ...) {
   stopifnot(
-    "`pkg_descriptor` must be a character scalar." = is.character(pkg_descriptor) && length(pkg_descriptor) == 1L,
-    "`py_ver_attr` must be a character scalar." = is.character(py_ver_attr) && length(py_ver_attr) == 1L
+    "`pkg_descriptor` must be a character scalar." = is.character(
+      pkg_descriptor
+    ) &&
+      length(pkg_descriptor) == 1L,
+    "`py_ver_attr` must be a character scalar." = is.character(py_ver_attr) &&
+      length(py_ver_attr) == 1L
   )
   # Parse pkg_descriptor "name" or "name@version"
   pkg_parts <- parse_pkg_name_version(pkg_descriptor)
@@ -1241,8 +1278,10 @@ fetch_pypi <- function(pkg_descriptor, py_ver_attr, ...) {
 #' @export
 fetch_pypis <- function(pypi_pkgs, py_ver_attr, ...) {
   stopifnot(
-    "`pypi_pkgs` must be NULL or a character vector." = is.null(pypi_pkgs) || is.character(pypi_pkgs),
-    "`py_ver_attr` must be a character scalar." = is.character(py_ver_attr) && length(py_ver_attr) == 1L
+    "`pypi_pkgs` must be NULL or a character vector." = is.null(pypi_pkgs) ||
+      is.character(pypi_pkgs),
+    "`py_ver_attr` must be a character scalar." = is.character(py_ver_attr) &&
+      length(py_ver_attr) == 1L
   )
   if (is.null(pypi_pkgs)) {
     return("")
@@ -1260,8 +1299,10 @@ fetch_pypis <- function(pypi_pkgs, py_ver_attr, ...) {
 #' @export
 get_pypi_meta <- function(pname, version) {
   stopifnot(
-    "`pname` must be a character scalar." = is.character(pname) && length(pname) == 1L,
-    "`version` must be a character scalar." = is.character(version) && length(version) == 1L
+    "`pname` must be a character scalar." = is.character(pname) &&
+      length(pname) == 1L,
+    "`version` must be a character scalar." = is.character(version) &&
+      length(version) == 1L
   )
   base_url <- sprintf("https://pypi.org/pypi/%s/json", pname)
   resp <- tryCatch(
@@ -1315,7 +1356,8 @@ get_pypi_meta <- function(pname, version) {
 #' @export
 normalize_git_url <- function(remote) {
   stopifnot(
-    "`remote` must be a character scalar." = is.character(remote) && length(remote) == 1L
+    "`remote` must be a character scalar." = is.character(remote) &&
+      length(remote) == 1L
   )
   # Check if this is already a full URL
   if (grepl("^https://", remote)) {
@@ -1335,7 +1377,8 @@ normalize_git_url <- function(remote) {
 #' @export
 parse_pkg_name_version <- function(pkg_string) {
   stopifnot(
-    "`pkg_string` must be a character scalar." = is.character(pkg_string) && length(pkg_string) == 1L
+    "`pkg_string` must be a character scalar." = is.character(pkg_string) &&
+      length(pkg_string) == 1L
   )
   parts <- strsplit(pkg_string, "@")[[1]]
   list(
@@ -1355,8 +1398,10 @@ check_github_pat <- function(
   context = "fetching the commit date from GitHub"
 ) {
   stopifnot(
-    "`repo` must be a character scalar." = is.character(repo) && length(repo) == 1L,
-    "`context` must be a character scalar." = is.character(context) && length(context) == 1L
+    "`repo` must be a character scalar." = is.character(repo) &&
+      length(repo) == 1L,
+    "`context` must be a character scalar." = is.character(context) &&
+      length(context) == 1L
   )
   token <- Sys.getenv("GITHUB_PAT")
 
@@ -1382,8 +1427,10 @@ check_github_pat <- function(
 #' @export
 generate_py_propagated_inputs <- function(imports, py_ver_attr) {
   stopifnot(
-    "`imports` must be NULL or character." = is.null(imports) || is.character(imports),
-    "`py_ver_attr` must be a character scalar." = is.character(py_ver_attr) && length(py_ver_attr) == 1L
+    "`imports` must be NULL or character." = is.null(imports) ||
+      is.character(imports),
+    "`py_ver_attr` must be a character scalar." = is.character(py_ver_attr) &&
+      length(py_ver_attr) == 1L
   )
   if (!is.null(imports) && length(imports) > 0 && any(imports != "")) {
     # filter out empty strings
@@ -1411,8 +1458,10 @@ generate_py_propagated_inputs <- function(imports, py_ver_attr) {
 #' @export
 nix_hash <- function(repo_url, commit, ...) {
   stopifnot(
-    "`repo_url` must be a character scalar." = is.character(repo_url) && length(repo_url) == 1L,
-    "`commit` must be NULL or a character scalar." = is.null(commit) || (is.character(commit) && length(commit) == 1L)
+    "`repo_url` must be a character scalar." = is.character(repo_url) &&
+      length(repo_url) == 1L,
+    "`commit` must be NULL or a character scalar." = is.null(commit) ||
+      (is.character(commit) && length(commit) == 1L)
   )
   if (grepl("cran.*Archive.*", repo_url)) {
     hash_cran(repo_url = repo_url)
@@ -1441,8 +1490,10 @@ nix_hash <- function(repo_url, commit, ...) {
 #' @export
 get_git_regex <- function(platform, url = NULL) {
   stopifnot(
-    "`platform` must be a character scalar." = is.character(platform) && length(platform) == 1L,
-    "`url` must be NULL or a character scalar." = is.null(url) || (is.character(url) && length(url) == 1L)
+    "`platform` must be a character scalar." = is.character(platform) &&
+      length(platform) == 1L,
+    "`url` must be NULL or a character scalar." = is.null(url) ||
+      (is.character(url) && length(url) == 1L)
   )
   # Define platform-specific parameters
   platforms <- list(
@@ -1533,10 +1584,14 @@ hash_url <- function(
   ...
 ) {
   stopifnot(
-    "`url` must be a character scalar." = is.character(url) && length(url) == 1L,
-    "`repo_url` must be NULL or a character scalar." = is.null(repo_url) || (is.character(repo_url) && length(repo_url) == 1L),
-    "`commit` must be NULL or a character scalar." = is.null(commit) || (is.character(commit) && length(commit) == 1L),
-    "`is_python` must be a logical scalar." = is.logical(is_python) && length(is_python) == 1L
+    "`url` must be a character scalar." = is.character(url) &&
+      length(url) == 1L,
+    "`repo_url` must be NULL or a character scalar." = is.null(repo_url) ||
+      (is.character(repo_url) && length(repo_url) == 1L),
+    "`commit` must be NULL or a character scalar." = is.null(commit) ||
+      (is.character(commit) && length(commit) == 1L),
+    "`is_python` must be a logical scalar." = is.logical(is_python) &&
+      length(is_python) == 1L
   )
   tdir <- tempdir()
 
@@ -1784,7 +1839,8 @@ hash_url <- function(
 #' @export
 nix_sri_hash <- function(path) {
   stopifnot(
-    "`path` must be a character scalar." = is.character(path) && length(path) == 1L
+    "`path` must be a character scalar." = is.character(path) &&
+      length(path) == 1L
   )
   if (length(path) == 0 || !dir.exists(path)) {
     stop("Directory ", path, " does not exist", call. = FALSE)
@@ -1927,9 +1983,12 @@ hash_git_clone <- function(
   ...
 ) {
   stopifnot(
-    "`repo_url` must be a character scalar." = is.character(repo_url) && length(repo_url) == 1L,
-    "`commit` must be a character scalar." = is.character(commit) && length(commit) == 1L,
-    "`is_python` must be a logical scalar." = is.logical(is_python) && length(is_python) == 1L
+    "`repo_url` must be a character scalar." = is.character(repo_url) &&
+      length(repo_url) == 1L,
+    "`commit` must be a character scalar." = is.character(commit) &&
+      length(commit) == 1L,
+    "`is_python` must be a logical scalar." = is.logical(is_python) &&
+      length(is_python) == 1L
   )
   if (!nzchar(Sys.which("git"))) {
     stop("`git` command line tool is not available.", call. = FALSE)
@@ -2164,7 +2223,8 @@ try_download <- function(
       length(file) == 1L,
     "`extra_diagnostics` must be NULL or character." = is.null(
       extra_diagnostics
-    ) || is.character(extra_diagnostics)
+    ) ||
+      is.character(extra_diagnostics)
   )
   tryCatch(
     {
@@ -2187,7 +2247,8 @@ try_download <- function(
 #' @export
 get_py_imports <- function(path) {
   stopifnot(
-    "`path` must be a character scalar." = is.character(path) && length(path) == 1L
+    "`path` must be a character scalar." = is.character(path) &&
+      length(path) == 1L
   )
   lines <- readLines(path)
 

@@ -13,7 +13,9 @@ deparse_chr1 <- function(expr, width_cutoff = 500L, collapse = " ", ...) {
   stopifnot(
     "`width_cutoff` must be a positive numeric scalar." = is.numeric(
       width_cutoff
-    ) && length(width_cutoff) == 1L && width_cutoff > 0,
+    ) &&
+      length(width_cutoff) == 1L &&
+      width_cutoff > 0,
     "`collapse` must be a character scalar." = is.character(collapse) &&
       length(collapse) == 1L
   )

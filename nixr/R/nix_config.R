@@ -68,7 +68,8 @@ setup_cachix <- function(nix_conf_path = "~/.config/nix") {
   stopifnot(
     "`nix_conf_path` must be a character scalar." = is.character(
       nix_conf_path
-    ) && length(nix_conf_path) == 1L
+    ) &&
+      length(nix_conf_path) == 1L
   )
   nix_conf_file <- file.path(nix_conf_path, "nix.conf")
 
@@ -95,7 +96,8 @@ add_new_nix_conf_file <- function(nix_conf_path) {
   stopifnot(
     "`nix_conf_path` must be a character scalar." = is.character(
       nix_conf_path
-    ) && length(nix_conf_path) == 1L
+    ) &&
+      length(nix_conf_path) == 1L
   )
   if (!dir.exists(nix_conf_path)) {
     dir.create(nix_conf_path, recursive = TRUE)
@@ -122,7 +124,8 @@ add_to_existing_nix_conf_file <- function(nix_conf_path) {
   stopifnot(
     "`nix_conf_path` must be a character scalar." = is.character(
       nix_conf_path
-    ) && length(nix_conf_path) == 1L
+    ) &&
+      length(nix_conf_path) == 1L
   )
   nix_conf_file <- file.path(nix_conf_path, "nix.conf")
 
@@ -178,7 +181,8 @@ nix_conf_exists <- function(nix_conf_file) {
   stopifnot(
     "`nix_conf_file` must be a character scalar." = is.character(
       nix_conf_file
-    ) && length(nix_conf_file) == 1L
+    ) &&
+      length(nix_conf_file) == 1L
   )
   # Test for existence and size instead of only existence,
   # as an active file connection makes the file exist, but is empty

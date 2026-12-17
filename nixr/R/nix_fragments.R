@@ -1,4 +1,3 @@
-
 #' Internal Function That Formats the R Package Names Correctly for Nix.
 #' @param r_pkgs Character, list of R packages to install.
 #' @param ide Character scalar with the IDE name.
@@ -79,10 +78,12 @@ generate_local_r_pkgs <- function(local_r_pkgs, flag_local_r_pkgs) {
   stopifnot(
     "`local_r_pkgs` must be NULL or a character vector." = is.null(
       local_r_pkgs
-    ) || is.character(local_r_pkgs),
+    ) ||
+      is.character(local_r_pkgs),
     "`flag_local_r_pkgs` must be a character scalar." = is.character(
       flag_local_r_pkgs
-    ) && length(flag_local_r_pkgs) == 1L
+    ) &&
+      length(flag_local_r_pkgs) == 1L
   )
   if (flag_local_r_pkgs == "") {
     NULL
@@ -135,7 +136,8 @@ generate_py_conf <- function(py_conf, flag_py_conf) {
     "`py_conf` must be NULL or a list." = is.null(py_conf) || is.list(py_conf),
     "`flag_py_conf` must be a character scalar." = is.character(
       flag_py_conf
-    ) && length(flag_py_conf) == 1L
+    ) &&
+      length(flag_py_conf) == 1L
   )
   if (flag_py_conf == "") {
     NULL
@@ -214,7 +216,8 @@ generate_jl_conf <- function(jl_conf, flag_jl_conf) {
     "`jl_conf` must be NULL or a list." = is.null(jl_conf) || is.list(jl_conf),
     "`flag_jl_conf` must be a character scalar." = is.character(
       flag_jl_conf
-    ) && length(flag_jl_conf) == 1L
+    ) &&
+      length(flag_jl_conf) == 1L
   )
   if (flag_jl_conf == "") {
     NULL
@@ -355,7 +358,8 @@ generate_git_archived_pkgs <- function(
       is.character(archive_pkgs),
     "`flag_git_archive` must be a character scalar." = is.character(
       flag_git_archive
-    ) && length(flag_git_archive) == 1L
+    ) &&
+      length(flag_git_archive) == 1L
   )
   if (flag_git_archive == "") {
     NULL
@@ -430,12 +434,14 @@ generate_wrapped_pkgs <- function(
       !is.null(names(attrib)),
     "`flag_git_archive` must be a character scalar." = is.character(
       flag_git_archive
-    ) && length(flag_git_archive) == 1L,
+    ) &&
+      length(flag_git_archive) == 1L,
     "`flag_rpkgs` must be a character scalar." = is.character(flag_rpkgs) &&
       length(flag_rpkgs) == 1L,
     "`flag_local_r_pkgs` must be a character scalar." = is.character(
       flag_local_r_pkgs
-    ) && length(flag_local_r_pkgs) == 1L
+    ) &&
+      length(flag_local_r_pkgs) == 1L
   )
   if (flag_rpkgs == "") {
     return(NULL)
@@ -483,16 +489,31 @@ generate_shell <- function(
   system_pkgs = NULL
 ) {
   stopifnot(
-    "`flag_git_archive` must be a character scalar." = is.character(flag_git_archive) && length(flag_git_archive) == 1L,
-    "`flag_rpkgs` must be a character scalar." = is.character(flag_rpkgs) && length(flag_rpkgs) == 1L,
-    "`flag_tex_pkgs` must be a character scalar." = is.character(flag_tex_pkgs) && length(flag_tex_pkgs) == 1L,
+    "`flag_git_archive` must be a character scalar." = is.character(
+      flag_git_archive
+    ) &&
+      length(flag_git_archive) == 1L,
+    "`flag_rpkgs` must be a character scalar." = is.character(flag_rpkgs) &&
+      length(flag_rpkgs) == 1L,
+    "`flag_tex_pkgs` must be a character scalar." = is.character(
+      flag_tex_pkgs
+    ) &&
+      length(flag_tex_pkgs) == 1L,
     "`py_conf` must be NULL or a list." = is.null(py_conf) || is.list(py_conf),
-    "`flag_py_conf` must be a character scalar." = is.character(flag_py_conf) && length(flag_py_conf) == 1L,
-    "`flag_jl_conf` must be a character scalar." = is.character(flag_jl_conf) && length(flag_jl_conf) == 1L,
-    "`flag_local_r_pkgs` must be a character scalar." = is.character(flag_local_r_pkgs) && length(flag_local_r_pkgs) == 1L,
-    "`flag_wrapper` must be a character scalar." = is.character(flag_wrapper) && length(flag_wrapper) == 1L,
-    "`shell_hook` must be a character scalar." = is.character(shell_hook) && length(shell_hook) == 1L,
-    "`system_pkgs` must be NULL or character." = is.null(system_pkgs) || is.character(system_pkgs)
+    "`flag_py_conf` must be a character scalar." = is.character(flag_py_conf) &&
+      length(flag_py_conf) == 1L,
+    "`flag_jl_conf` must be a character scalar." = is.character(flag_jl_conf) &&
+      length(flag_jl_conf) == 1L,
+    "`flag_local_r_pkgs` must be a character scalar." = is.character(
+      flag_local_r_pkgs
+    ) &&
+      length(flag_local_r_pkgs) == 1L,
+    "`flag_wrapper` must be a character scalar." = is.character(flag_wrapper) &&
+      length(flag_wrapper) == 1L,
+    "`shell_hook` must be a character scalar." = is.character(shell_hook) &&
+      length(shell_hook) == 1L,
+    "`system_pkgs` must be NULL or character." = is.null(system_pkgs) ||
+      is.character(system_pkgs)
   )
   # Generate Python-specific shell hooks (LD_LIBRARY_PATH for uv, PYTHONPATH for py_src_dir)
   py_shell_hook <- generate_py_shell_hook(py_conf, system_pkgs)
@@ -574,7 +595,8 @@ generate_set_reticulate <- function(py_conf, flag_py_conf) {
     "`py_conf` must be NULL or a list." = is.null(py_conf) || is.list(py_conf),
     "`flag_py_conf` must be a character scalar." = is.character(
       flag_py_conf
-    ) && length(flag_py_conf) == 1L
+    ) &&
+      length(flag_py_conf) == 1L
   )
   if (flag_py_conf == "") {
     ""
@@ -594,7 +616,8 @@ generate_set_reticulate <- function(py_conf, flag_py_conf) {
 generate_py_shell_hook <- function(py_conf, system_pkgs) {
   stopifnot(
     "`py_conf` must be NULL or a list." = is.null(py_conf) || is.list(py_conf),
-    "`system_pkgs` must be NULL or character." = is.null(system_pkgs) || is.character(system_pkgs)
+    "`system_pkgs` must be NULL or character." = is.null(system_pkgs) ||
+      is.character(system_pkgs)
   )
   hooks <- c()
 
