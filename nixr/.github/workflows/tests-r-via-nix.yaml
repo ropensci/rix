@@ -1,0 +1,44 @@
+# Fast Nix-enabled test run, adapted from ropensci/rix tests-r-via-nix.yaml.
+# Single Ubuntu runner and a minimal Nix R shell keep runtime low while still
+# exercising the Nix probe and setup_cachix paths that no-Nix CI skips.
+name: tests-r-via-nix
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-r-via-nix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests-r-via-nix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create this folder to silence warning
+        run: mkdir -p ~/.nix-defexpr/channels
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          nix_path: nixpkgs=https://github.com/rstats-on-nix/nixpkgs/archive/refs/heads/r-daily.tar.gz
+
+      - uses: cachix/cachix-action@v14
+        with:
+          name: rstats-on-nix
+
+      - name: Run testthat inside Nix R environment
+        env:
+          NOT_CRAN: "false"
+        run: |
+          nix-shell --quiet --pure -p cacert nix R rPackages.codetools rPackages.curl rPackages.jsonlite rPackages.pkgload rPackages.sys rPackages.testthat --run 'Rscript -e "testthat::test_local(stop_on_failure = TRUE)"'
