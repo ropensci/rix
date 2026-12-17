@@ -1,33 +1,3 @@
-#' Stop with Descriptive Error How to Solve When `nix-shell` Cannot Be Found
-#' in current shell environment or R session
-#' @noRd
-stop_no_nix_shell <- function(msg = no_nix_shell_msg()) {
-  stop(
-    msg,
-    call. = FALSE
-  )
-}
-
-no_nix_shell_msg <- function() {
-  paste0(
-    "`nix-shell` is needed but is not available in your current ",
-    "shell environment.\n",
-    "* If you are in an R session of your host operating system, you
-    either\n1a) need to install Nix first, or if you have already done so ",
-    "\n",
-    "To install, we suggest you follow https://zero-to-nix.com/start/install .",
-    "\n",
-    "1b) make sure that the location of the nix store is in the `PATH`
-    variable of this R session (mostly necessary in RStudio).\n",
-    "* If you ran `with_nix()` from R launched in a `nix-shell`, you need
-    to make sure that `pkgs.nix` is in the `buildInput` for ",
-    "`pkgs.mkShell`.\nIf you used `rix::rix()` to generate your main nix
-    configuration of this session, just regenerate it with the additonal
-    argument `system_pkgs = 'nix'."
-  )
-}
-
-
 #' Serialize a List of R Expressions as `.Rds` to Disk
 #'
 #' This helper is currently only called from the wrapper `serialize_globals()`,
@@ -643,25 +613,4 @@ with_assign_vec_call <- function(vec) {
     cl[[i + 1L]] <- vec[i]
   }
   return(cl)
-}
-
-#' Deparse Expression into String (Character Vector of Length 1)
-#'
-#' This re-implements what `deparse1()` does, because the function has only been
-#' around since 4.0.0
-#' @param expr any **R** expression
-#' @return representation of `expr` as character vector of length 1
-#' @author R Core Team
-#' @noRd
-deparse_chr1 <- function(expr, width_cutoff = 500L, collapse = " ", ...) {
-  paste(deparse(expr, width_cutoff, ...), collapse = collapse)
-}
-
-
-#'
-#' @noRd
-nix_shell_available <- function() {
-  which_nix_shell <- Sys.which("nix-shell")
-  is_available <- nzchar(which_nix_shell)
-  return(is_available)
 }

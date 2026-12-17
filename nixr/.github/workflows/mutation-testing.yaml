@@ -1,0 +1,39 @@
+# Sampled mutation testing. Kept off push/PR so normal CI stays fast; run it
+# manually or let the weekly schedule report a periodic mutation score.
+name: mutation-testing
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-testing
+  cancel-in-progress: true
+
+jobs:
+  mutation-testing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::mutator, any::testthat, any::pkgload, any::covr
+          needs: check
+
+      - name: Run sampled mutation testing
+        run: |
+          Rscript -e 'library(mutator); mutate_package(".", cores = 2, max_mutants = 60, timeout_seconds = 30, cran = TRUE, coverage_guided = FALSE, strategy = "testthat", max_show = 50L)'
