@@ -33,3 +33,4 @@ rix.ctx.yaml
 ^CRAN-SUBMISSION$
 
 ^.*\.aider.*$
+^nixr$

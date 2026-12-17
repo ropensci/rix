@@ -42,6 +42,7 @@ Imports:
     codetools,
     curl,
     jsonlite,
+    nixr,
     sys,
     utils
 Suggests:
