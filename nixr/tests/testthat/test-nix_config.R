@@ -32,4 +32,11 @@ testthat::test_that("setup_cachix() validates nix_conf_path", {
     setup_cachix(c("a", "b")),
     "nix_conf_path.*must be a character scalar"
   )
+  testthat::with_mocked_bindings(
+    testthat::expect_error(
+      setup_cachix(1),
+      "nix_conf_path.*must be a character scalar"
+    ),
+    nix_build_installed = function() FALSE
+  )
 })
