@@ -432,7 +432,7 @@ get_imports <- function(path, commit_date, ...) {
       list(
         "package_name" = remote_pkgs_names[i],
         "repo_url" = urls[i],
-        "commit" = remote_pkgs_refs[i]
+        "commit" = remote_pkgs_refs[[i]]
       )
     })
   } else {
