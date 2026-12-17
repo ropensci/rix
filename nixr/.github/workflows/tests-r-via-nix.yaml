@@ -1,4 +1,4 @@
-# Fast Nix-enabled test run, adapted from ropensci/rix tests-r-via-nix.yaml.
+# Fast Nix-enabled check, adapted from ropensci/rix tests-r-via-nix.yaml.
 # Single Ubuntu runner and a minimal Nix R shell keep runtime low while still
 # exercising the Nix probe and setup_cachix paths that no-Nix CI skips.
 name: tests-r-via-nix
@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 20
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: "false"
     steps:
       - uses: actions/checkout@v4
 
@@ -37,8 +38,6 @@ jobs:
         with:
           name: rstats-on-nix
 
-      - name: Run testthat inside Nix R environment
-        env:
-          NOT_CRAN: "false"
+      - name: Run R CMD check with Nix available
         run: |
-          nix-shell --quiet --pure -p cacert nix R rPackages.codetools rPackages.curl rPackages.jsonlite rPackages.pkgload rPackages.sys rPackages.testthat --run 'Rscript -e "testthat::test_local(stop_on_failure = TRUE)"'
+          nix-shell --quiet -p cacert nix R rPackages.codetools rPackages.curl rPackages.jsonlite rPackages.sys rPackages.testthat --run 'R CMD build --no-build-vignettes . && R CMD check --no-manual --no-build-vignettes nixr_*.tar.gz'
