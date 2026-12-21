@@ -52,9 +52,9 @@ jobs:
         run: |
           nix-build --quiet
 
-      - name: Download dev env default.nix to have correct env again
+      - name: Restore dev env default.nix to have correct env again
         run: |
-          wget -O default.nix https://raw.githubusercontent.com/ropensci/rix/refs/heads/main/default.nix
+          git checkout -- default.nix
 
       - name: Positron,  build default.nix
         run: |
@@ -78,9 +78,9 @@ jobs:
         run: |
           nix-build --quiet
 
-      - name: Download dev env default.nix to have correct env again
+      - name: Restore dev env default.nix to have correct env again
         run: |
-          wget -O default.nix https://raw.githubusercontent.com/ropensci/rix/refs/heads/main/default.nix
+          git checkout -- default.nix
 
       - name: VScode, build default.nix
         run: |
@@ -104,9 +104,9 @@ jobs:
         run: |
           nix-build --quiet
 
-      - name: Download dev env default.nix to have correct env again
+      - name: Restore dev env default.nix to have correct env again
         run: |
-          wget -O default.nix https://raw.githubusercontent.com/ropensci/rix/refs/heads/main/default.nix
+          git checkout -- default.nix
 
       - name: Codium, build default.nix
         run: |

@@ -43,6 +43,12 @@ jobs:
         run: nix-shell --quiet --pure -p cacert nix R rPackages.covr rPackages.codetools rPackages.xml2 rPackages.sys rPackages.devtools --run "Rscript -e \"sessionInfo()\""
 
       - name: devtools::test() via nix-shell
-        run: nix-shell --quiet --pure -p cacert nix R rPackages.covr rPackages.codetools rPackages.xml2 rPackages.sys rPackages.devtools --run "Rscript -e \"devtools::test(stop_on_failure = TRUE)\""
+        run: |
+          nix-shell --quiet --pure -p cacert nix R rPackages.covr rPackages.codetools rPackages.xml2 rPackages.curl rPackages.jsonlite rPackages.sys rPackages.devtools --run '
+            rm -rf /tmp/rix-nixr-lib &&
+            mkdir -p /tmp/rix-nixr-lib &&
+            R CMD INSTALL --no-docs --no-multiarch -l /tmp/rix-nixr-lib nixr &&
+            R_LIBS=/tmp/rix-nixr-lib Rscript -e "devtools::test(stop_on_failure = TRUE)"
+          '
 
 

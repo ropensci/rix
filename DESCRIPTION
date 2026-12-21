@@ -45,6 +45,8 @@ Imports:
     nixr,
     sys,
     utils
+Remotes:
+    rstats-on-nix/nixr@a8340747f86fa3c5a0064f65e48eee28a6e1e7c2
 Suggests:
     knitr,
     rmarkdown,
