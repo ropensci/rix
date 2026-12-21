@@ -468,7 +468,8 @@ for more details."
     ),
     generate_rpkgs(cran_pkgs$rPackages, flag_rpkgs),
     generate_git_archived_pkgs(
-      git_pkgs,
+      # fetchgits() requires a list, while rix() accepts NULL for no Git packages.
+      if (is.null(git_pkgs)) list() else git_pkgs,
       cran_pkgs$archive_pkgs,
       flag_git_archive,
       ignore_remotes_cache = ignore_remotes_cache
