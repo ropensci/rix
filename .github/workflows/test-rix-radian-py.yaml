@@ -1,0 +1,54 @@
+# Integration test verifying radian uses the Python version requested in py_conf
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+name: test-rix-radian-py
+
+permissions:
+  contents: read
+
+jobs:
+  radian-python-sync:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create this folder to silence warning
+        run: mkdir -p ~/.nix-defexpr/channels
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - uses: cachix/cachix-action@v18
+        with:
+          name: rstats-on-nix
+          authToken: '${{ secrets.CACHIX_AUTH }}'
+
+      - name: Generate default.nix with radian and Python 3.13
+        run: |
+          nix-shell --quiet default.nix --run "Rscript -e \"devtools::load_all(); rix(date = '2026-12-07', r_pkgs = c('reticulate'), py_conf = list(py_version = '3.13', py_pkgs = c('numpy')), ide = 'radian', project_path = 'radian_py_test', overwrite = TRUE)\""
+
+      - name: Check generated default.nix
+        run: cat radian_py_test/default.nix
+
+      - name: Build default.nix
+        run: nix-build --quiet radian_py_test/default.nix
+
+      - name: Verify reticulate inside radian uses requested Python 3.13 and numpy
+        run: |
+          nix-shell --quiet --pure radian_py_test/default.nix --run '
+            radian --no-save --no-restore << "EOF"
+          library(reticulate)
+          ver <- as.character(py_version())
+          has_numpy <- py_module_available("numpy")
+          cat("PY_VER:", ver, "NUMPY:", has_numpy, "\n")
+          stopifnot(identical(ver, "3.13"), isTRUE(has_numpy))
+          q("no")
+          EOF
+          '
