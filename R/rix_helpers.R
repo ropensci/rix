@@ -471,10 +471,10 @@ generate_locale_variables <- function() {
 #' @param flag_git_archive Character, are there R packages from GitHub at all?
 #' @param flag_rpkgs Character, are there any R packages at all?
 #' @param flag_local_r_pkgs Character, are there any local R packages at all?
-#' @param py_conf List. A list of two elements, `py_version` and `py_conf`.
-#'   `py_version` must be of the form `"3.12"` for Python 3.12 and `py_conf`
-#'   must be an atomic vector of packages names, for example
-#'   `py_conf = c("polars", "plotnine", "great-tables")`.
+#' @param py_conf List. A list of two elements, `py_version` and `py_pkgs`.
+#'   `py_version` must be of the form `"3.12"` for Python 3.12 and `py_pkgs`
+#'   must be an atomic vector of package names, for example
+#'   `py_pkgs = c("polars", "plotnine", "great-tables")`.
 #' @param flag_py_conf Character, are there any Python packages at all?
 #' @noRd
 generate_wrapped_pkgs <- function(
@@ -492,16 +492,14 @@ generate_wrapped_pkgs <- function(
     sprintf(
       "
   wrapped_pkgs = pkgs.%s.override {
-    packages = pkgs.lib.flatten [ %s %s %s ];
-    %s
+    packages = pkgs.lib.flatten [ %s %s %s ];%s
   };
 ",
       attrib[ide],
       flag_git_archive,
       flag_rpkgs,
       flag_local_r_pkgs,
-      generate_radian_python_version_override(py_conf, flag_py_conf )
-      
+      generate_radian_py_override(ide, py_conf, flag_py_conf)
     )
   } else {
     NULL
@@ -652,21 +650,40 @@ generate_py_shell_hook <- function(py_conf, system_pkgs) {
   }
 }
 
-#' generate_radian_python_version_override Helper to set radian's python version to the same as the one from the python user-config in order to avoid reticulate falling back to radian's undesired python version
-#' @param py_conf List. A list of two elements, `py_version` and `py_conf`.
-#'   `py_version` must be of the form `"3.12"` for Python 3.12 and `py_conf`
-#'   must be an atomic vector of packages names, for example
-#'   `py_conf = c("polars", "plotnine", "great-tables")`.
+#' Helper to sync radian's Python version with `py_conf`
+#'
+#' Sets `radian`'s Python version to match the one requested in `py_conf` so
+#' that `{reticulate}` inside `radian` uses the requested Python version rather
+#' than `radian`'s default Python. Handles both newer nixpkgs (where `radian`
+#' is a top-level package taking `python3Packages`) and older nixpkgs (where
+#' `radian` lives under `python3XXPackages`).
+#' @param ide Character, IDE selected by the user.
+#' @param py_conf List. A list containing `py_version` and `py_pkgs`.
+#'   `py_version` must be of the form `"3.12"` for Python 3.12 and `py_pkgs`
+#'   must be an atomic vector of package names, for example
+#'   `py_pkgs = c("polars", "plotnine", "great-tables")`.
 #' @param flag_py_conf Character, are there any Python packages at all?
 #' @noRd
-generate_radian_python_version_override <- function(py_conf, flag_py_conf){
-  if (flag_py_conf == "") {
+generate_radian_py_override <- function(
+  ide,
+  py_conf,
+  flag_py_conf
+) {
+  if (ide != "radian" || flag_py_conf == "") {
     ""
   } else {
-    py_version <- paste0(
+    py_pkgs_attr <- paste0(
       "python",
-      gsub("\\.", "", py_conf$py_version)
+      gsub("\\.", "", py_conf$py_version),
+      "Packages"
     )
-    paste0('radian = pkgs.', py_version, 'Packages.radian;\n')
+    paste0(
+      "\n    radian = if pkgs ? radian then pkgs.radian.override { ",
+      "python3Packages = pkgs.",
+      py_pkgs_attr,
+      "; } else pkgs.",
+      py_pkgs_attr,
+      ".radian;"
+    )
   }
 }

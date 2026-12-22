@@ -47,7 +47,7 @@ jobs:
       - name: Prepare default.nix for CI
         run: |
           # Remove unneeded wrappers
-          sed -i 's/\bradianWrapper\b/rWrapper/g; s/\brstudioWrapper\b/rWrapper/g; s/\brstudioServerWrapper\b/rWrapper/g' default.nix
+          sed -i 's/\bradianWrapper\b/rWrapper/g; s/\brstudioWrapper\b/rWrapper/g; s/\brstudioServerWrapper\b/rWrapper/g; /^[[:space:]]*radian = /d' default.nix
           # Remove unneded IDEs
           sed -i 's/\bvscode\b//g; s/\bvscodium\b//g; s/\bpositron-bin\b//g' default.nix
           # Remove unneeded languageserver
