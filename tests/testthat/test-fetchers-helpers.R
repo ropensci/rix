@@ -117,7 +117,7 @@ testthat::test_that("fetchlocals() validates paths and sorts multiple local tarb
     "The following paths are incorrect"
   )
 
-  tmpdir <- tempfile("rix-test-fetchlocals-")
+  tmpdir <- tempfile("rix_test_fetchlocals_")
   dir.create(tmpdir)
   on.exit(unlink(tmpdir, recursive = TRUE, force = TRUE), add = TRUE)
 

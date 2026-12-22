@@ -9,6 +9,9 @@
 
 ## Bug fixes
 
+- `fetchlocal()`: extracts the package name from `basename(local_pkg)` before
+  splitting on `_`, fixing incorrect package names when parent directories
+  contain underscores (such as macOS `/var/folders/...` temp paths).
 - `hash_url()` / `hash_git_clone()`: temporary directories are now created
   inside `tempdir()` via `file.path()` and cleaned up on exit (eliminating
   `/tmp` detritus during `R CMD check`), and `hash_git_clone()` sets

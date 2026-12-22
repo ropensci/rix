@@ -453,13 +453,11 @@ fetchlocal <- function(local_pkg) {
 
   its_imports <- paste(c("", its_imports), collapse = "\n          ")
 
+  # Remove rest of path from name first (parent directories may contain "_")
+  package_name <- basename(local_pkg)
+
   # Remove package version from name
-  package_name <- unlist(strsplit(local_pkg, split = "_"))
-
-  package_name <- package_name[1]
-
-  # Remove rest of path from name
-  package_name <- tail(unlist(strsplit(package_name, split = "/")), 1)
+  package_name <- unlist(strsplit(package_name, split = "_"))[1]
 
   sprintf(
     '
