@@ -1,6 +1,226 @@
+# rix 0.19.0 (2026-xx-xx)
+
+## Bug fixes
+
+- `renv2nix()`: packages without a `RemoteHost` field (such as `Source = "Local"`)
+  or with an empty/missing `Source` or `RemoteHost` no longer cause an
+  `argument is of length zero` error; they now emit a warning reporting `(none)`
+  as the remote host and are skipped. `renv_remote_pkgs()` also handles missing
+  `RemoteHost` cleanly when `host` is specified. By @chenyangsu, see #656.
+
+
+# rix 0.18.6 (2026-11-15)
+
+## Bug fixes
+
+- `get_imports()`: R listed in `Depends` is now removed regardless of spacing
+  (e.g., `Depends: R(>= 3.4)`), and packages with names ending in "R" are no
+  longer accidentally dropped. By @felipelfv, see #642. 
+- `available_df()`: the list on GitHub is read first again, and the copy shipped
+  with the package is only used when offline, as intended in 0.18.3. Since then
+  the shipped copy was read first, so `rix()` rejected every date added after
+  the release (in 0.18.5, any date after 2026-08-24).
+- `available_df.csv`: corrected the `sha256` of the `2026-10-13` snapshot.
+
+## Documentation
+
+- Revised the Nix installation instructions in `README.Rmd`/`README.md` to
+  configure the `rstats-on-nix` binary cache at install time, and clarified
+  that both R and Nix are required.
+- Fixed a typo in `vignette("nix-inside-docker")`.
+
+
+# rix 0.18.5 (2026-08-26)
+
+## New features
+
+- `fetchgit()`: added an automated `git clone` fallback when computing SRI hashes
+  and dependencies for Git packages. If downloading the archive tarball fails
+  or is blocked by anti-bot/login restrictions (e.g. on Forgejo/Gitea instances),
+  `{rix}` falls back to a fast shallow git clone (`git fetch --depth 1`) to
+  retrieve the source, calculate the NAR hash, and extract the commit date.
+
+## Bug fixes
+
+- `nix_hash()`: added gzip magic byte verification to detect HTML challenge/error
+  pages early when downloading archives instead of attempting a broken `untar()`.
+- `nix_sri_hash()`: added safety checks against empty path vectors (`character(0)`)
+  to prevent unhandled `argument is of length zero` crashes.
+
+## Maintenance
+
+- Updated test snapshots for `frozen-edge`, `darwin_rstudio`, and `available_r`.
+- Updated commit SHAs and expected dates in fetcher test suites.
+
+# rix 0.18.4 (2026-08-25)
+
+## Maintenance
+
+- `rix()`: generated `buildInputs` and IDE wrapper `packages` lists are now
+  wrapped in `pkgs.lib.flatten`, avoiding the nixpkgs 26.05 nested-list
+  deprecation warning.
+
+# rix 0.18.3 (2026-06-26)
+
+## New features
+
+- `available_df()`: results are now cached per session to avoid repeated network
+  requests. Falls back to the shipped local copy when offline.
+- `make_launcher()`: generated scripts are now executable upon creation
+  (`chmod 0755`), no manual `chmod +x` needed.
+- `renv2nix()`: warning for unsupported remote hosts now lists which hosts are
+  supported (`api.github.com`, `gitlab.com`).
+
+## Maintenance
+
+- `ga_cachix()`: replaced `system("sed ...")` calls with pure R `gsub()` for
+  cross-platform string replacement. No more Darwin/Linux workaround needed.
+- `set_nix_path()`: the Nix bin path is now configurable via
+  `options(rix.nix_bin = "...")`, defaulting to
+  `/nix/var/nix/profiles/default/bin`.
+- `get_right_commit()`: now uses `GITHUB_PAT` authorization when available to
+  avoid GitHub API rate limiting.
+- Added `GITHUB_PAT` authentication for the `frozen-edge` test.
+- Test for custom Git hosts (Forgejo/Gitea) now gracefully skips when the remote
+  server blocks automated requests (HTTP 403).
+
+## Bug fixes
+
+- `rix()`: `fetchTarball` calls in generated `default.nix` now include a
+  `sha256` attribute with a precomputed NAR hash for date-based nixpkgs
+  snapshots. This prevents Nix from re-downloading nixpkgs every hour (tarball
+  TTL expiry). For dynamic revisions (commit SHAs) the hash is computed at
+  runtime via `nix-prefetch-url --unpack`. Branch refs remain hashless. The
+  `sha256` column was added to `available_df.csv` with precomputed hashes for
+  110 dates. The `update_available_dates` CI workflow also computes the hash
+  when adding new dates.
+- `rix()`: fixed evaluation warning `'system' has been renamed to/replaced by
+  'stdenv.hostPlatform.system'` by switching from
+  `pkgs.stdenv.hostPlatform.system == "x86_64-linux"` to
+  `pkgs.stdenv.isx86_64 && pkgs.stdenv.isLinux`.
+- `rix()`: `available_df()` now prefers the shipped local CSV file over the
+  GitHub-hosted version, ensuring the `sha256` column is always available with
+  the installed package.
+- `available_df.csv`: removed broken date `2020-06-22` which has no
+  corresponding tag in the `rstats-on-nix` fork.
+
+# rix 0.18.2 (2026-02-18)
+
+## New features
+
+- `rix()`: Added support for private Git repositories via new `private` parameter
+  in `git_pkgs`. When `private = TRUE`, packages are fetched using SSH
+  authentication with `builtins.fetchGit`. Requires SSH URLs (e.g., 
+  `git@github.com:org/repo.git`). See `vignette("installing-r-packages")` for
+  details. Note that this has tradeoffs (works with SSH keys but not cacheable
+  in binary caches). See https://github.com/ropensci/rix/pull/585 for more details.
+  Contribution by @brancengregory
+- Added GITHUB_PAT authentication support for downloading private repository
+  archives during hash calculation.
+
+# rix 0.18.1 (2026-01-25)
+
+- `rix()`: It is now possible to install Python packages from PyPI and Git (e.g. GitHub).
+  This feature requires the Python package to use a `pyproject.toml` file, which is parsed
+  to automatically find and propagate dependencies. Packages using only `setup.py` or
+  `requirements.txt` are not supported.
+- Improved and clarified package documentation, including more detailed return values,
+  clearer titles/descriptions, and cleanup of internal helpers from the public manual.
+
+# rix 0.18.0 (2026-01-23)
+
+## New features
+
+- `rix()`: now supports [Forgejo](https://forgejo.org/) and Gitea based git
+  platforms for the `git_pkgs` argument. Currently, as of Forgejo release
+  v14.0.1, we follow `/api/v1`. We updated the tooling around "fetchers" and
+  `nix_hash()` including its helpers.
+  - The "remote dependencies" vignettes explains the API additions in more
+    detail.
+  - `git_pkgs` hosted on [Codeberg](https://codeberg.org) and also on
+    [Codefloe](https://codefloe.com) work now.
+
+## Bug fixes
+
+- Fixed a bug in `rix_init()` that prevented from writing .Rprofile files.
+
+## Maintenance
+
+- `setup_cachix()`:
+  - `trusted-users` is now the recommended approach for all users
+  - Added one-liner command for trusted-users on Linux and macOS
+- Added NixOS instructions for declarative config via `configuration.nix` or
+  Home Manager setup
+- Updated package startup message to point to correct vignettes and mention
+  `setup_cachix()`
+- Added patience note about first-time bootstrap taking up to 5 minutes
+- Restructured cachix sections in vignettes with 'Recommended' and 'Alternative'
+  subsections
+- `renv2nix()`:
+  - allow overriding with a `date`
+  - converts an `renv.lock` file into a Nix expression. For now, only deals with
+    the R version, package versions are not matched.
+- `rix()`: deal with empty imports
+- `renv2nix()`:
+  - switch from `RemoteType` to `RemoteHost` in `renv.lock` files to detect
+    packages to be added from Github or Gitlab
+  - added new argument, `override_r_ver`, to manually set R version in generated
+    Nix expression
+  - add `return_rix_call` argument
+- rename `renv_remote_pkgs()` to `renv_remote_pkg()` as it only handles single
+  pkgs
+  - factors out generating `git_pkgs` information
+- add `renv_lock_r_ver()` function
+
+# rix 0.17.4 (2026-01-15)
+
+- Fix evaluation warning: ‘system’ has been renamed to/replaced by
+  ‘stdenv.hostPlatform.system’`](https://discourse.nixos.org/t/how-to-fix-evaluation-warning-system-has-been-renamed-to-replaced-by-stdenv-hostplatform-system/72120)
+  (https://github.com/ropensci/rix/pull/570)
+
+- `setup_cachix()`: is now the recommended primary approach for configuring the
+  `rstats-on-nix` binary cache. Documentation updated with one-liner commands
+  to add yourself to `trusted-users` on Linux and macOS. Also added NixOS
+  instructions for declarative configuration via `configuration.nix` or Home
+  Manager. This approach works for both standard Nix and Determinate Nix
+  installations.
+
+- `rix()`: Python QoL improvements:
+  - If `"uv"` is in `system_pkgs`, `LD_LIBRARY_PATH` is automatically configured
+    in the shell hook for dynamic library loading (required by packages like
+    numpy that load shared libraries at runtime).
+  - New `py_src_dir` element in `py_conf` for Python package development. Set
+    this to your package's source directory (e.g., `"src"` or `"mypackage/src"`)
+    to add `PYTHONPATH` to the shell hook, enabling editable-install-like
+    behavior in Nix shells.
+
+- Improved startup message detection for cachix configuration: now checks NixOS
+  (skips message if on NixOS), `/etc/nix/nix.conf`, `~/.config/nix/nix.conf`,
+  and `/etc/nix/nix.custom.conf` (Determinate Nix). NixOS users will no longer
+  see the setup_cachix message if they have it configured via `configuration.nix`.
+
+- Documentation reorganization: renamed all vignettes to remove letter prefixes
+  (e.g., `a-getting-started` → `getting-started`), created comprehensive
+  `_pkgdown.yml` with article and function reference groupings, and added
+  `@family` tags to function documentation for improved cross-referencing.
+
+
+# rix 0.17.3 (2025-09-30)
+
+- Fix for issues #544
+
+# rix 0.17.2 (2025-09-11)
+
+- Changed the matrix channel url that was causing a NOTE and added a final
+  newline to `nix.conf` generated by `rix::setup_cachix()`.
+
+# rix 0.17.1 (2025-09-04)
+
+- `rix()`: Support for Julia is not experimental anymore.
+
 # rix 0.17.0 (2025-05-21)
 
-- `rix()`: added support for the Julia programming language. This 
+- `rix()`: added support for the Julia programming language. This
   support is experimental. To add Julia and Julia package to the environment
   use the `jl_conf` argument.
 

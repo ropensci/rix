@@ -1,8 +1,8 @@
 ---
-title: "z - Advanced topic: Contributing to nixpkgs"
+title: "Contributing to Nixpkgs"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{z-advanced-topic-contributing-to-nixpkgs}
+  %\VignetteIndexEntry{Contributing to nixpkgs}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -68,8 +68,8 @@ git reset --hard upstream/master
 Always make sure to create a new branch to fix a package, don't work from `master`,
 you'll just be asking for trouble!
 
-You might also want to join our Matrix chat room to coordinate efforts. You can
-join it [here](https://matrix.to/#/#r:nixos.org).
+You might also want to join our Matrix chat room to coordinate efforts:
+`https://matrix.​to/#/%23r:nixos.org`.
 
 ## Where to find packages to fix
 
@@ -413,8 +413,8 @@ example](https://github.com/NixOS/nixpkgs/pull/305301), you'll see that
 The best way to learn, is to read what has already been done by others. While this guide
 can hopefully get you started quickly, I highly recommend that you check out
 all the PRs that have been opened and merged [here](https://github.com/NixOS/nixpkgs/pulls?q=is%3Apr+rPackages).
-As stated already, don't hesitate to join our Matrix channel [here](https://matrix.to/#/#r:nixos.org)
-if you need help to get started!
+As stated already, don't hesitate to join the R maintainers for NixOS Matrix channel
+on following link: `https://matrix.​to/#/%23r:nixos.org` if you need help to get started!
 
 ## Broken packages
 

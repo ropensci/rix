@@ -2,7 +2,7 @@
 % Please edit documentation in R/rix.R
 \name{rix}
 \alias{rix}
-\title{Generate a Nix expression that builds a reproducible development environment}
+\title{Generate a Nix Expression That Builds a Reproducible Development Environment}
 \usage{
 rix(
   r_ver = NULL,
@@ -62,21 +62,29 @@ See the
 \code{vignette("d2- installing-system-tools-and-texlive-packages-in-a-nix-environment")}
 for more details.}
 
-\item{py_conf}{List. A list containing two elements: \code{py_version} and
-\code{py_pkgs}. \code{py_version} should be in the form \code{"3.12"} for Python 3.12, and
-\code{py_pkgs} should be an atomic vector of package names (e.g., \code{py_pkgs = c("polars", "plotnine", "great-tables")}). If Python packages are requested
-but \code{{reticulate}} is not in the list of R packages, the user will be
-warned that they may want to add it. When \code{py_conf} packages are requested,
-the \code{RETICULATE_PYTHON} environment variable is set to ensure the Nix
-environment does not use with a system-wide Python installation.}
+\item{py_conf}{List. A list containing two or three elements: \code{py_version},
+\code{py_pkgs}, and optionally \code{py_src_dir}. \code{py_version} should be in the form
+\code{"3.12"} for Python 3.12, and \code{py_pkgs} should be an atomic vector of
+package names (e.g., \code{py_pkgs = c("polars", "plotnine", "great-tables")}).
+If Python packages are requested but \code{{reticulate}} is not in the list of R
+packages, the user will be warned that they may want to add it. When
+\code{py_conf} packages are requested, the \code{RETICULATE_PYTHON} environment
+variable is set to ensure the Nix environment does not use a system-wide
+Python installation. If you are developing a Python package, set
+\code{"mypackage/src"} or just \code{"src"}). This adds \code{PYTHONPATH} to the shell
+hook so your package can be imported without installation. This is the Nix
+equivalent of \verb{pip install -e .} (editable install). Note: if \code{"uv"} is in
+\code{system_pkgs}, \code{LD_LIBRARY_PATH} is automatically configured for dynamic
+library loading (required by packages like numpy). You can also install packages
+from git or PyPI by adding \code{git_pkgs} (list of lists with \code{package_name}, \code{repo_url}, \code{commit})
+and \code{pypi_pkgs} (vector of package names, optionally with version \code{name@version}) to
+the \code{py_conf} list.}
 
 \item{jl_conf}{List. A list of two elements, \code{jl_version} and \code{jl_conf}.
 \code{jl_version} must be of the form \code{"1.10"} for Julia 1.10. Leave empty or
 use an empty string to use the latest version, or use \code{"lts"} for the long
 term support version. \code{jl_conf} must be an atomic vector of packages names,
-for example \code{jl_conf = c("TidierData", "TidierPlots")}. This feature is
-experimental, as the Julia ecosystem on Nix requires further tweaks to be
-more robust.}
+for example \code{jl_conf = c("TidierData", "TidierPlots")}.}
 
 \item{ide}{Character, defaults to "none". If you wish to use RStudio to work
 interactively use "rstudio" or "rserver" for the server version. Use "code"
@@ -86,7 +94,7 @@ project-specific version of the chosen editor which will be differrent than
 the one already present in your system (if any). For other editors or if
 you want to use an editor already installed on your system (which will
 require some configuration to make it work seamlessly with Nix shells see
-the \code{vignette("e-configuring-ide")} for configuration examples), use
+the \code{vignette("configuring-ide")} for configuration examples), use
 "none". Please be aware that VS Code and Positron are not free software. To
 facilitate their installation, \code{rix()} automatically enables a required
 setting without prompting the user for confirmation. See the "Details"
@@ -130,7 +138,7 @@ Nix environment cannot access local libraries, nor install packages using
 \code{install.packages()} (nor remove nor update them).
 }
 \description{
-Generate a Nix expression that builds a reproducible development environment
+Generate a Nix Expression That Builds a Reproducible Development Environment
 }
 \details{
 This function will write a \code{default.nix} and an \code{.Rprofile} in the
@@ -161,15 +169,16 @@ have already installed on your system, with the exception of RStudio which
 must be managed by Nix to "see" Nix environments. Positron must also be
 heavily configured to work with Nix shells, so we recommend installing it
 using Nix. To use an editor that you already have installed on your system,
-set \code{ide = "none"} and refer to the \code{vignette("e-configuring-ide")} for
+set \code{ide = "none"} and refer to the \code{vignette("configuring-ide")} for
 more details on how to set up your editor to work with Nix shells.
 
-Packages to install from GitHub or Gitlab must be provided in a list of 3
-elements: "package_name", "repo_url" and "commit". To install several
-packages, provide a list of lists of these 3 elements, one per package to
-install. It is also possible to install old versions of packages by
-specifying a version. For example, to install the latest version of \code{{AER}}
-but an old version of \code{{ggplot2}}, you could write: \code{r_pkgs = c("AER", "ggplot2@2.2.1")}. Note however that doing this could result in dependency
+Packages to install from GitHub, GitLab, or other custom Git hosts
+(Forgejo, Gitea, cgit, etc.) must be provided in a list of 3 elements:
+"package_name", "repo_url" and "commit". To install several packages,
+provide a list of lists of these 3 elements, one per package to install. It
+is also possible to install old versions of packages by specifying a
+version. For example, to install the latest version of \code{{AER}} but an old
+version of \code{{ggplot2}}, you could write: \code{r_pkgs = c("AER", "ggplot2@2.2.1")}. Note however that doing this could result in dependency
 hell, because an older version of a package might need older versions of
 its dependencies, but other packages might need more recent versions of the
 same dependencies. If instead you want to use an environment as it would
@@ -177,15 +186,25 @@ have looked at the time of \code{{ggplot2}}'s version 2.2.1 release, then use
 the Nix revision closest to that date, by setting \code{r_ver = "3.1.0"}, which
 was the version of R current at the time. This ensures that Nix builds a
 completely coherent environment. For security purposes, users that wish to
-install packages from GitHub/GitLab or from the CRAN archives must provide
-a security hash for each package. \code{{rix}} automatically precomputes this
-hash for the source directory of R packages from GitHub/Gitlab or from the
-CRAN archives, to make sure the expected trusted sources that match the
-precomputed hashes in the \code{default.nix} are downloaded, but only if Nix
-is installed. If you need to generate an expression with such packages,
-but are working on a system where you can't install Nix, consider generating
-the expression using a continuous integration service, such as GitHub
-Actions.
+install packages from GitHub, GitLab, or other Git hosts, or from the CRAN
+archives must provide a security hash for each package. \code{{rix}}
+automatically precomputes this hash for the source directory of R packages
+from Git hosts or from the CRAN archives, to make sure the expected trusted
+sources that match the precomputed hashes in the \code{default.nix} are
+downloaded, but only if Nix is installed. If you need to generate an
+expression with such packages, but are working on a system where you can't
+install Nix, consider generating the expression using a continuous
+integration service, such as GitHub Actions.
+
+For \strong{private repositories}, an optional fourth element \code{"private"} can be
+set to \code{TRUE}. When \code{private = TRUE}, you must provide an SSH URL
+(e.g., \code{git@github.com:org/repo.git}) instead of an HTTPS URL. The package
+will be fetched using \code{builtins.fetchGit} which uses your SSH keys for
+authentication. Note that this has tradeoffs: it works seamlessly with SSH
+keys, but cannot be cached in Nix binary caches and may not work in pure
+Nix evaluation mode or some CI/CD environments. See the
+\code{vignette("installing-r-packages")} for more details on installing from
+private repositories.
 
 Note that installing packages from Git or old versions using the \code{"@"}
 notation or local packages, does not leverage Nix's capabilities for
@@ -196,7 +215,7 @@ repository.
 If GitHub packages have dependencies on GitHub as well, \code{{rix}} will
 attempt to generate the correct expression, but we highly recommend you
 read the
-\code{vignette("z-advanced-topic-handling-packages-with-remote-dependencies")}
+\code{vignette("remote-dependencies")}
 Vignette.
 
 By default, the Nix shell will be configured with \code{"en_US.UTF-8"} for the
@@ -247,3 +266,8 @@ rix(
 )
 }
 }
+\seealso{
+Other core functions:
+\code{\link[=rix_init]{rix_init()}}
+}
+\concept{core functions}

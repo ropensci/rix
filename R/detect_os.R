@@ -1,4 +1,4 @@
-#' detect_os Detects the current OS
+#' detect_os Detects the Current OS
 #' @return A character. One of Linux or Darwin (Windows is also Linux)
 #'
 #' @examples
@@ -22,7 +22,7 @@ detect_os <- function() {
 generate_locale_archive <- function(os) {
   if (os == "Linux" || os == "Darwin") {
     paste0(
-      'LOCALE_ARCHIVE = if pkgs.system == \"x86_64-linux\" then ',
+      'LOCALE_ARCHIVE = if pkgs.stdenv.hostPlatform.isx86_64 && pkgs.stdenv.isLinux then ',
       '\"${pkgs.glibcLocales}/lib/locale/locale-archive\" else \"\";'
     )
   } else {

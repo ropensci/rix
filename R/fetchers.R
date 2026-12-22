@@ -10,7 +10,19 @@ fetchgit <- function(git_pkg, ...) {
   package_name <- git_pkg$package_name
   repo_url <- git_pkg$repo_url
   commit <- git_pkg$commit
-  output <- nix_hash(repo_url, commit, ...)
+  private <- if (is.null(git_pkg$private)) FALSE else git_pkg$private
+
+  # For private repos with SSH URLs, convert to HTTPS for hash calculation
+  # but keep original SSH URL for Nix expression generation
+  if (isTRUE(private) && grepl("^git@", repo_url)) {
+    # Convert git@github.com:user/repo.git to https://github.com/user/repo
+    hash_url <- sub("^git@([^:]+):(.*)$", "https://\\1/\\2", repo_url)
+    hash_url <- sub("\\.git$", "", hash_url)
+  } else {
+    hash_url <- repo_url
+  }
+
+  output <- nix_hash(hash_url, commit, ...)
   sri_hash <- output$sri_hash
 
   # If package has no remote dependencies
@@ -25,7 +37,8 @@ fetchgit <- function(git_pkg, ...) {
     commit,
     sri_hash,
     imports,
-    remotes
+    remotes,
+    private
   )
 
   if (is.list(remotes) && length(remotes) == 0) {
@@ -52,8 +65,12 @@ fetchgit <- function(git_pkg, ...) {
 #' @param repo_url A character, Git repo url.
 #' @param commit A character, Git commit.
 #' @param sri_hash A character, hash of Git repo.
-#' @param imports A list of pcakages, can be empty list
+#' @param imports A list of packages, can be empty list
 #' @param remotes A list of remotes dependencies, can be empty list
+#' @param private Logical, if TRUE use builtins.fetchGit for private repos (uses SSH).
+#'   When TRUE, requires SSH repo URLs and uses them with builtins.fetchGit; SSH URLs
+#'   are temporarily converted to HTTPS only for hash calculation, while the Nix
+#'   expression continues to use the original SSH URL and skips the sha256 requirement.
 #' @return A character. Part of the Nix definition to download and build the R package
 #' from the CRAN archives.
 #' @noRd
@@ -63,39 +80,96 @@ generate_git_nix_expression <- function(
   commit,
   sri_hash,
   imports,
-  remotes = NULL
+  remotes = NULL,
+  private = FALSE
 ) {
   # If there are remote dependencies, pass this string
   flag_remote_deps <- if (is.list(remotes) && length(remotes) == 0) {
     ""
   } else {
     # Extract package names
-    remote_pkgs_names <- sapply(remotes, function(x) x$package_name)
+    remote_pkgs_names <- vapply(
+      remotes,
+      function(x) x$package_name,
+      character(1)
+    )
     paste0(" ++ [ ", paste0(remote_pkgs_names, collapse = " "), " ]")
   }
 
-  sprintf(
-    '
+  # Generate Nix expression based on whether it's a private repo
+  if (isTRUE(private)) {
+    # For private repos, use builtins.fetchGit with SSH URL
+    # Validate that SSH URL is provided
+    if (grepl("^https://", repo_url)) {
+      stop(
+        "Private repositories require SSH URLs.\n",
+        "Please provide the repository URL in SSH format (e.g., 'git@github.com:user/repo.git') ",
+        "instead of HTTPS ('",
+        repo_url,
+        "').",
+        call. = FALSE
+      )
+    }
+
+    # Display warning about tradeoffs
+    warning(
+      "Package '",
+      package_name,
+      "' is configured as private and will use builtins.fetchGit.\n",
+      "Tradeoffs:\n",
+      "  - PRO: Works seamlessly with your SSH keys for private repositories\n",
+      "  - CON: Cannot be cached in Nix binary caches (less reproducible)\n",
+      "  - CON: Requires SSH keys to be available during evaluation\n",
+      "  - CON: May not work in pure Nix evaluation mode or some CI/CD environments\n",
+      "Consider making the repository public if you need reproducible builds in CI/CD.",
+      call. = FALSE
+    )
+
+    sprintf(
+      '
     %s = (pkgs.rPackages.buildRPackage {
-      name = \"%s\";
-      src = pkgs.fetchgit {
-        url = \"%s\";
-        rev = \"%s\";
-        sha256 = \"%s\";
+      name = "%s";
+      src = builtins.fetchGit {
+        url = "%s";
+        rev = "%s";
       };
       propagatedBuildInputs = builtins.attrValues {
         inherit (pkgs.rPackages) %s;
       }%s;
     });
 ',
-    package_name,
-    package_name,
-    repo_url,
-    commit,
-    sri_hash,
-    imports,
-    flag_remote_deps
-  )
+      package_name,
+      package_name,
+      repo_url,
+      commit,
+      imports,
+      flag_remote_deps
+    )
+  } else {
+    # For public repos, use pkgs.fetchgit with sha256
+    sprintf(
+      '
+    %s = (pkgs.rPackages.buildRPackage {
+      name = "%s";
+      src = pkgs.fetchgit {
+        url = "%s";
+        rev = "%s";
+        sha256 = "%s";
+      };
+      propagatedBuildInputs = builtins.attrValues {
+        inherit (pkgs.rPackages) %s;
+      }%s;
+    });
+',
+      package_name,
+      package_name,
+      repo_url,
+      commit,
+      sri_hash,
+      imports,
+      flag_remote_deps
+    )
+  }
 }
 
 
@@ -150,7 +224,7 @@ fetchzip <- function(archive_pkg, sri_hash = NULL) {
 }
 
 
-#' Removes base packages from list of packages dependencies
+#' Removes Base Packages from List of Packages Dependencies
 #' @param list_imports Atomic vector of packages
 #' @importFrom stats na.omit
 #' @return Atomic vector of packages without base packages
@@ -170,7 +244,7 @@ remove_base <- function(list_imports) {
 }
 
 
-#' Finds dependencies of a package from the DESCRIPTION file
+#' Finds Dependencies of a Package from the DESCRIPTION File
 #' @param path path to package
 #' @param commit_date date of commit
 #' @param ... Further arguments passed down to methods.
@@ -223,38 +297,84 @@ get_imports <- function(path, commit_date, ...) {
     remotes <- gsub("github::", "", remotes)
     remotes <- gsub("gitlab::", "", remotes)
     # Only keep part after @ if it is a commit sha(7-40 hex chars)
-    remotes <- unname(sapply(remotes, function(x) {
-      parts <- strsplit(x, "@")[[1]]
-      if (length(parts) == 1) {
+    remotes <- unname(vapply(
+      remotes,
+      function(x) {
+        parts <- strsplit(x, "@")[[1]]
+        if (length(parts) == 1) {
+          return(parts[1])
+        }
+        ref <- parts[2]
+        if (grepl("^[0-9a-f]{7,40}$", ref)) {
+          return(x)
+        }
         return(parts[1])
-      }
-      ref <- parts[2]
-      if (grepl("^[0-9a-f]{7,40}$", ref)) {
-        return(x)
-      }
-      return(parts[1])
-    }))
-    # Get user names
-    remote_pkgs_usernames <- sapply(strsplit(remotes, "/"), function(x) x[[1]])
-    # Remove user names
-    remote_pkgs_names_and_refs <- sub(".*?/", "", remotes)
-    # Get tag or commit using "@" character
-    remote_pkgs_names_and_refs <- strsplit(remote_pkgs_names_and_refs, "@")
-    # Get package names
-    remote_pkgs_names <- sapply(remote_pkgs_names_and_refs, function(x) x[[1]])
+      },
+      character(1)
+    ))
 
-    # try to get commit hash for each package if not already provided
-    remote_pkgs_refs <- lapply(remote_pkgs_names_and_refs, function(x) {
-      resolve_package_commit(x, commit_date, remotes, ...)
-    })
-
-    urls <- paste0(
-      "https://github.com/",
-      remote_pkgs_usernames,
-      "/",
-      remote_pkgs_names
+    # Process remotes - handle both short format (username/repo) and full URLs
+    urls <- vapply(
+      remotes,
+      normalize_git_url,
+      character(1)
     )
 
+    # Extract package names and refs from remotes
+    remote_pkgs_names_and_refs <- lapply(remotes, function(remote) {
+      # Remove URL prefix if present
+      if (grepl("^https://", remote)) {
+        # Extract username/repo part from URL
+        remote <- sub("^https://[^/]+/", "", remote)
+      }
+      # Now split by / to get the repo name
+      parts <- strsplit(remote, "/")[[1]]
+      if (length(parts) >= 2) {
+        # Get the last part (repo name, potentially with @commit)
+        repo_and_ref <- parts[length(parts)]
+        # Split by @ to separate name and ref
+        name_ref <- strsplit(repo_and_ref, "@")[[1]]
+        return(list(name_ref))
+      } else {
+        return(list(parts))
+      }
+    })
+
+    # Get package names
+    remote_pkgs_names <- vapply(
+      remote_pkgs_names_and_refs,
+      function(x) x[[1]][1],
+      character(1)
+    )
+
+    # Check which packages are already in cache to avoid unnecessary warnings
+    cache_file <- get_cache_file()
+    cache <- readRDS(cache_file)
+
+    # Filter out packages already seen
+    packages_to_resolve <- !remote_pkgs_names %in% cache$seen_packages
+
+    # try to get commit hash for each package if not already provided and not in cache
+    remote_pkgs_refs <- lapply(
+      seq_along(remote_pkgs_names_and_refs),
+      function(i) {
+        if (packages_to_resolve[i]) {
+          resolve_package_commit(
+            remote_pkgs_names_and_refs[[i]][[1]],
+            commit_date,
+            remotes,
+            ...
+          )
+        } else {
+          # Package already processed - we still need to include it in remotes
+          # so it gets added to propagatedBuildInputs with ++ [ pkg_name ]
+          # Use empty string as placeholder since commit isn't used for this purpose
+          ""
+        }
+      }
+    )
+
+    # Build remote_pkgs list (keep all packages, including cached ones)
     remote_pkgs <- lapply(seq_along(remote_pkgs_names), function(i) {
       list(
         "package_name" = remote_pkgs_names[i],
@@ -273,22 +393,26 @@ get_imports <- function(path, commit_date, ...) {
     output <- character(0)
   }
 
-  # Remove version of R that may be listed in 'Depends'
-  output <- Filter(function(x) !grepl("R \\(.*\\)", x), output)
-
-  # Remove minimum package version for example 'packagename ( > 1.0.0)'
-  output <- trimws(gsub("\\(.*?\\)", "", output))
+  # Remove minimum package versions, e.g. 'pkg (>= 1.0.0)', and drop R itself,
+  # which may be listed in 'Depends' with or without a version spec
+  output <- Filter(function(x) x != "R", trimws(gsub("\\(.*?\\)", "", output)))
 
   # Get imports from NAMESPACE
   namespace_path <- gsub("DESCRIPTION", "NAMESPACE", desc_path)
   namespace_raw <- readLines(namespace_path)
-  namespace_imports <- namespace_raw[grepl("importFrom", namespace_raw)]
+  # Keep only lines that start with "import(" or "importFrom("
+  namespace_imports <- grep(
+    "^(import|importFrom)\\(",
+    namespace_raw,
+    value = TRUE
+  )
 
   if (length(namespace_imports) > 0) {
-    # Get package names from `importFrom` statements
-    namespace_imports_pkgs <- gsub(
-      "importFrom\\(([^,]+).*",
-      "\\1",
+    # Extract the package name (first argument inside parentheses)
+    namespace_imports_pkgs <- sub(
+      # capture word or quoted string before first comma or closing paren
+      '^import(?:From)?\\(([^,\\)]+).*',
+      '\\1',
       namespace_imports
     )
     # Remove quotes, which is sometimes necessary
@@ -305,7 +429,9 @@ get_imports <- function(path, commit_date, ...) {
 
   # Remote packages are included in imports, so we need
   # remove remotes from imports
-  output_imports <- setdiff(output, remote_pkgs_names)
+  # Also convert remote package names to underscores to match
+  remote_pkgs_names_underscore <- gsub("\\.", "_", remote_pkgs_names)
+  output_imports <- setdiff(output, remote_pkgs_names_underscore)
 
   list(
     "package" = imports_df$Package,
@@ -388,8 +514,11 @@ fetchgits <- function(git_pkgs, ...) {
   # Check if ignore_remotes_cache was passed
   # If not passed, ignore_remotes_cache is FALSE
   args <- list(...)
-  ignore_remotes_cache <- if (!is.null(args$ignore_remotes_cache))
-    args$ignore_remotes_cache else FALSE
+  ignore_remotes_cache <- if (!is.null(args$ignore_remotes_cache)) {
+    args$ignore_remotes_cache
+  } else {
+    FALSE
+  }
 
   if (!ignore_remotes_cache) {
     cache_file <- get_cache_file()
@@ -403,18 +532,24 @@ fetchgits <- function(git_pkgs, ...) {
       fetchgit(git_pkgs, ...)
     } else if (all(vapply(git_pkgs, is.list, logical(1)))) {
       # Re-order list of git packages by "package name"
-      git_pkgs <- git_pkgs[order(sapply(git_pkgs, "[[", "package_name"))]
+      git_pkgs <- git_pkgs[order(vapply(
+        git_pkgs,
+        "[[",
+        character(1),
+        "package_name"
+      ))]
       # Filter out already processed packages
       git_pkgs <- git_pkgs[
-        !sapply(
+        !vapply(
           git_pkgs,
-          function(x) x$package_name %in% cache$seen_packages
+          function(x) x$package_name %in% cache$seen_packages,
+          logical(1)
         )
       ]
 
       cache$seen_packages <- c(
         cache$seen_packages,
-        sapply(git_pkgs, "[[", "package_name")
+        vapply(git_pkgs, "[[", character(1), "package_name")
       )
 
       saveRDS(cache, cache_file)
@@ -430,7 +565,12 @@ fetchgits <- function(git_pkgs, ...) {
     if (!all(vapply(git_pkgs, is.list, logical(1)))) {
       fetchgit(git_pkgs, ...)
     } else if (all(vapply(git_pkgs, is.list, logical(1)))) {
-      git_pkgs <- git_pkgs[order(sapply(git_pkgs, "[[", "package_name"))]
+      git_pkgs <- git_pkgs[order(vapply(
+        git_pkgs,
+        "[[",
+        character(1),
+        "package_name"
+      ))]
       paste(lapply(git_pkgs, fetchgit, ...), collapse = "\n")
     } else {
       stop(
@@ -471,8 +611,11 @@ fetchzips <- function(archive_pkgs) {
 #' @noRd
 fetchpkgs <- function(git_pkgs, archive_pkgs, ...) {
   args <- list(...)
-  ignore_remotes_cache <- if (!is.null(args$ignore_remotes_cache))
-    args$ignore_remotes_cache else FALSE
+  ignore_remotes_cache <- if (!is.null(args$ignore_remotes_cache)) {
+    args$ignore_remotes_cache
+  } else {
+    FALSE
+  }
 
   # Initialize cache if git packages are present and not ignoring cache
   if (!is.null(git_pkgs) && !ignore_remotes_cache) {
@@ -489,30 +632,52 @@ fetchpkgs <- function(git_pkgs, archive_pkgs, ...) {
 }
 
 
-#' get_commit_date Retrieves the date of a commit from a Git repository
-#' @param repo The GitHub repository (e.g. "r-lib/usethis")
-#' @param  commit_sha The commit hash of interest
+#' Fetch a Package from a Git Repository
+#' @param repo The repository (e.g. "r-lib/usethis" or "owner/repo")
+#' @param commit_sha The commit hash of interest
+#' @param platform Platform type: "github", "gitlab", or "git" (Forgejo/Gitea)
+#' @param base_url Base URL for the Git platform (only for platform="git")
 #' @return A character. The date of the commit.
 #' @importFrom curl new_handle handle_setheaders curl_fetch_memory
 #' @importFrom jsonlite fromJSON
 #' @noRd
-get_commit_date <- function(repo, commit_sha) {
-  url <- paste0("https://api.github.com/repos/", repo, "/commits/", commit_sha)
+get_commit_date <- function(
+  repo,
+  commit_sha,
+  platform = "github",
+  base_url = NULL
+) {
+  # Construct API URL based on platform
+  if (platform == "github") {
+    url <- paste0(
+      "https://api.github.com/repos/",
+      repo,
+      "/commits/",
+      commit_sha
+    )
+  } else if (platform == "gitlab") {
+    # GitLab API uses project ID or URL-encoded path
+    url <- paste0(
+      "https://gitlab.com/api/v4/projects/",
+      utils::URLencode(repo, reserved = TRUE),
+      "/repository/commits/",
+      commit_sha
+    )
+  } else if (platform == "git") {
+    # Forgejo/Gitea API
+    if (is.null(base_url)) {
+      stop("base_url is required for platform='git'", call. = FALSE)
+    }
+    url <- paste0(base_url, "/api/v1/repos/", repo, "/git/commits/", commit_sha)
+  } else {
+    stop("Unsupported platform: ", platform, call. = FALSE)
+  }
+
   h <- new_handle()
 
-  token <- Sys.getenv("GITHUB_PAT")
-  token_pattern <- "^(gh[ps]_[a-zA-Z0-9]{36}|github_pat_[a-zA-Z0-9]{22}_[a-zA-Z0-9]{59})$"
-
-  if (grepl(token_pattern, token)) {
-    handle_setheaders(h, Authorization = paste("token", token))
-  } else {
-    message(
-      paste0(
-        "When fetching the commit date from GitHub from <<< ",
-        repo,
-        " >>>, no GitHub Personal Access Token found.\nPlease set GITHUB_PAT in your environment.\nFalling back to unauthenticated API request.\n"
-      )
-    )
+  # Only use GitHub token for GitHub
+  if (platform == "github") {
+    check_github_pat(h, repo)
   }
 
   tryCatch(
@@ -522,10 +687,28 @@ get_commit_date <- function(repo, commit_sha) {
         stop("API request failed with status code: ", response$status_code)
       }
       commit_data <- fromJSON(rawToChar(response$content))
-      if (is.null(commit_data$commit$committer$date)) {
-        stop("Invalid response format: missing commit date")
+
+      # Extract date based on platform-specific response structure
+      if (platform == "github") {
+        if (is.null(commit_data$commit$committer$date)) {
+          stop("Invalid response format: missing commit date")
+        }
+        commit_data$commit$committer$date
+      } else if (platform == "gitlab") {
+        if (is.null(commit_data$committed_date)) {
+          stop("Invalid response format: missing commit date")
+        }
+        commit_data$committed_date
+      } else if (platform == "git") {
+        # Forgejo/Gitea response structure
+        if (!is.null(commit_data$committer$date)) {
+          commit_data$committer$date
+        } else if (!is.null(commit_data$created)) {
+          commit_data$created
+        } else {
+          stop("Invalid response format: missing commit date")
+        }
       }
-      commit_data$commit$committer$date
     },
     error = function(e) {
       message(
@@ -555,23 +738,10 @@ download_all_commits <- function(repo, date) {
   base_url <- paste0("https://api.github.com/repos/", repo, "/commits")
   h <- new_handle()
 
-  token <- Sys.getenv("GITHUB_PAT")
-  token_pattern <- "^(gh[ps]_[a-zA-Z0-9]{36}|github_pat_[a-zA-Z0-9]{22}_[a-zA-Z0-9]{59})$"
-
-  if (grepl(token_pattern, token)) {
-    handle_setheaders(h, Authorization = paste("token", token))
-  } else {
-    message(
-      paste0(
-        "When downloading commits from <<< ",
-        repo,
-        " >>>, no GitHub Personal Access Token found.\nPlease set GITHUB_PAT in your environment.\nFalling back to unauthenticated API request.\n"
-      )
-    )
-  }
+  check_github_pat(h, repo, context = "downloading commits")
   # Limit to 10 pages of 100 commits each, so 1000 commits in total
   per_page <- 100
-  max_pages <- 10
+  max_pages <- 30
   max_commits <- per_page * max_pages
 
   # Pre-allocate results data frame
@@ -592,11 +762,15 @@ download_all_commits <- function(repo, date) {
         }
 
         commits <- fromJSON(rawToChar(response$content))
-        if (!is.list(commits) || length(commits) == 0) break
+        if (!is.list(commits) || length(commits) == 0) {
+          break
+        }
 
         # if no commits are found, break the loop
         n_commits <- length(commits$sha)
-        if (n_commits == 0) break
+        if (n_commits == 0) {
+          break
+        }
 
         idx <- (commit_count + 1):(commit_count + n_commits)
         all_commits$sha[idx] <- commits$sha
@@ -650,6 +824,7 @@ get_closest_commit <- function(commits_df, target_date) {
 #' @param ... Further arguments passed down to methods.
 #' @return A character. The commit SHA of the closest commit to the target date
 #'   or "HEAD" if API fails
+#' @importFrom stats setNames
 #' @noRd
 resolve_package_commit <- function(
   remote_pkg_name_and_ref,
@@ -659,20 +834,34 @@ resolve_package_commit <- function(
 ) {
   pkg_name <- remote_pkg_name_and_ref[[1]]
 
+  # Check session-level in-memory commit cache
+  mem_cache <- getOption("rix.commit_cache")
+  if (
+    !is.null(mem_cache) && !is.null(pkg_name) && pkg_name %in% names(mem_cache)
+  ) {
+    return(unname(mem_cache[pkg_name]))
+  }
+
   # Check if ignore_remotes_cache was passed, otherwise set to FALSE
   args <- list(...)
-  ignore_remotes_cache <- if (!is.null(args$ignore_remotes_cache))
-    args$ignore_remotes_cache else FALSE
+  ignore_remotes_cache <- if (!is.null(args$ignore_remotes_cache)) {
+    args$ignore_remotes_cache
+  } else {
+    FALSE
+  }
 
-  # Check if package is already in cache
+  # Check if package is already in file-based cache
   if (!ignore_remotes_cache) {
     cache_file <- get_cache_file()
     cache <- readRDS(cache_file)
     pkg_matches <- grep(paste0("^", pkg_name, "@"), cache$commit_cache)
 
-    # Return commit from cache if found
+    # Return commit from file cache if found, and populate in-memory cache
     if (length(pkg_matches) > 0) {
-      return(cache$commit_cache[pkg_matches[1]])
+      mem_commit <- unname(cache$commit_cache[pkg_matches[1]])
+      mem_cache <- getOption("rix.commit_cache", character(0))
+      options(rix.commit_cache = c(mem_cache, setNames(mem_commit, pkg_name)))
+      return(mem_commit)
     }
   }
   # Store package name and ref in cache key if ref (commit-sha) is provided
@@ -723,10 +912,16 @@ resolve_package_commit <- function(
     saveRDS(cache, cache_file)
   }
 
+  # Update session-level in-memory cache
+  if (!is.null(commit) && nzchar(commit)) {
+    mem_cache <- getOption("rix.commit_cache", character(0))
+    options(rix.commit_cache = c(mem_cache, setNames(commit, pkg_name)))
+  }
+
   return(commit)
 }
 
-#' Get shared cache file path
+#' Get Shared Cache File Path
 #' @return Path to shared cache file
 #' @noRd
 get_cache_file <- function() {
@@ -741,4 +936,325 @@ get_cache_file <- function() {
     )
   }
   return(cache_file)
+}
+
+#' fetch_py_git Downloads and installs a Python package hosted on Git
+#' @param git_pkg A list with package_name, repo_url, commit
+#' @param py_ver_attr String, e.g. "python312Packages"
+#' @noRd
+fetch_py_git <- function(git_pkg, py_ver_attr, ...) {
+  package_name <- git_pkg$package_name
+  repo_url <- git_pkg$repo_url
+  commit <- git_pkg$commit
+  private <- if (is.null(git_pkg$private)) FALSE else git_pkg$private
+
+  # For private repos with SSH URLs, convert to HTTPS for hash calculation
+  # but keep original SSH URL for Nix expression generation
+  if (isTRUE(private) && grepl("^git@", repo_url)) {
+    # Convert git@github.com:user/repo.git to https://github.com/user/repo
+    hash_url <- sub("^git@([^:]+):(.*)$", "https://\\1/\\2", repo_url)
+    hash_url <- sub("\\.git$", "", hash_url)
+  } else {
+    hash_url <- repo_url
+  }
+
+  output <- nix_hash(hash_url, commit, is_python = TRUE, ...)
+  sri_hash <- output$sri_hash
+
+  propagated_inputs <- generate_py_propagated_inputs(
+    output$deps$imports,
+    py_ver_attr
+  )
+
+  pkg_attr <- gsub("[^a-zA-Z0-9]", "_", package_name)
+
+  # Generate Nix expression based on whether it's a private repo
+  if (isTRUE(private)) {
+    # For private repos, use builtins.fetchGit with SSH URL
+    # Validate that SSH URL is provided
+    if (grepl("^https://", repo_url)) {
+      stop(
+        "Private repositories require SSH URLs.\n",
+        "Please provide the repository URL in SSH format (e.g., 'git@github.com:user/repo.git') ",
+        "instead of HTTPS ('",
+        repo_url,
+        "').",
+        call. = FALSE
+      )
+    }
+
+    # Display warning about tradeoffs
+    warning(
+      "Python package '",
+      package_name,
+      "' is configured as private and will use builtins.fetchGit.\n",
+      "Tradeoffs:\n",
+      "  - PRO: Works seamlessly with your SSH keys for private repositories\n",
+      "  - CON: Cannot be cached in Nix binary caches (less reproducible)\n",
+      "  - CON: Requires SSH keys to be available during evaluation\n",
+      "  - CON: May not work in pure Nix evaluation mode or some CI/CD environments\n",
+      "Consider making the repository public if you need reproducible builds in CI/CD.",
+      call. = FALSE
+    )
+
+    sprintf(
+      '
+    %s = (pkgs.%s.buildPythonPackage {
+      pname = "%s";
+      version = "%s-git";
+      src = builtins.fetchGit {
+        url = "%s";
+        rev = "%s";
+      };
+      pyproject = true;
+      build-system = [ pkgs.%s.setuptools ];
+      doCheck = false;
+      %s
+    });
+',
+      pkg_attr,
+      py_ver_attr,
+      package_name,
+      substring(commit, 1, 7),
+      repo_url,
+      commit,
+      py_ver_attr,
+      sprintf(propagated_inputs, py_ver_attr)
+    )
+  } else {
+    # For public repos, use pkgs.fetchgit with sha256
+    sprintf(
+      '
+    %s = (pkgs.%s.buildPythonPackage {
+      pname = "%s";
+      version = "%s-git";
+      src = pkgs.fetchgit {
+        url = "%s";
+        rev = "%s";
+        sha256 = "%s";
+      };
+      pyproject = true;
+      build-system = [ pkgs.%s.setuptools ];
+      doCheck = false;
+      %s
+    });
+',
+      pkg_attr,
+      py_ver_attr,
+      package_name,
+      substring(commit, 1, 7),
+      repo_url,
+      commit,
+      sri_hash,
+      py_ver_attr,
+      sprintf(propagated_inputs, py_ver_attr)
+    )
+  }
+}
+
+#' fetch_py_gits
+#' @noRd
+fetch_py_gits <- function(git_pkgs, py_ver_attr, ...) {
+  if (is.null(git_pkgs)) {
+    return("")
+  }
+
+  # normalize to list of lists if needed
+  if (!all(vapply(git_pkgs, is.list, logical(1)))) {
+    git_pkgs <- list(git_pkgs)
+  }
+
+  paste(
+    lapply(git_pkgs, function(pkg) fetch_py_git(pkg, py_ver_attr, ...)),
+    collapse = "\n"
+  )
+}
+
+#' fetch_pypi
+#' @noRd
+fetch_pypi <- function(pkg_descriptor, py_ver_attr, ...) {
+  # Parse pkg_descriptor "name" or "name@version"
+  pkg_parts <- parse_pkg_name_version(pkg_descriptor)
+  pname <- pkg_parts$name
+  version <- pkg_parts$version
+
+  # Get metadata from PyPI
+  meta <- get_pypi_meta(pname, version)
+  real_version <- meta$version
+  url <- meta$url
+
+  # We use hash_url from nix_hash.R. It returns SRI (NAR) hash.
+  # So we use fetchzip.
+  output <- hash_url(url, is_python = TRUE)
+  sri_hash <- output$sri_hash
+
+  propagated_inputs <- generate_py_propagated_inputs(
+    output$deps$imports,
+    py_ver_attr
+  )
+
+  pkg_attr <- gsub("[^a-zA-Z0-9]", "_", pname)
+
+  sprintf(
+    '
+    %s = (pkgs.%s.buildPythonPackage {
+      pname = "%s";
+      version = "%s";
+      src = pkgs.fetchzip {
+        url = "%s";
+        sha256 = "%s";
+      };
+      pyproject = true;
+      build-system = [ pkgs.%s.setuptools ];
+      doCheck = false;
+      %s
+    });
+',
+    pkg_attr,
+    py_ver_attr,
+    pname,
+    real_version,
+    url,
+    sri_hash,
+    py_ver_attr,
+    sprintf(propagated_inputs, py_ver_attr)
+  )
+}
+
+#' fetch_pypis
+#' @noRd
+fetch_pypis <- function(pypi_pkgs, py_ver_attr, ...) {
+  if (is.null(pypi_pkgs)) {
+    return("")
+  }
+  paste(
+    lapply(pypi_pkgs, function(pkg) fetch_pypi(pkg, py_ver_attr, ...)),
+    collapse = "\n"
+  )
+}
+
+#' get_pypi_meta
+#' @importFrom jsonlite fromJSON
+#' @noRd
+get_pypi_meta <- function(pname, version) {
+  base_url <- sprintf("https://pypi.org/pypi/%s/json", pname)
+  resp <- tryCatch(
+    jsonlite::fromJSON(base_url),
+    error = function(e) {
+      stop(paste("Failed to fetch metadata for", pname, "from PyPI"))
+    }
+  )
+
+  if (version == "latest") {
+    version <- resp$info$version
+  }
+
+  releases <- resp$releases[[version]]
+  if (is.null(releases)) {
+    stop(paste("Version", version, "not found on PyPI for package", pname))
+  }
+
+  # Find sdist
+  if (is.data.frame(releases)) {
+    sdist <- releases[releases$packagetype == "sdist", ]
+    if (nrow(sdist) == 0) {
+      stop(paste(
+        "No source distribution (sdist) found for",
+        pname,
+        "version",
+        version
+      ))
+    }
+    url <- sdist$url[1]
+  } else {
+    # Fallback if jsonlite didn't simplify to data frame
+    sdist <- Filter(function(x) x$packagetype == "sdist", releases)
+    if (length(sdist) == 0) {
+      stop(paste(
+        "No source distribution (sdist) found for",
+        pname,
+        "version",
+        version
+      ))
+    }
+    url <- sdist[[1]]$url
+  }
+
+  list(version = version, url = url)
+}
+
+#' Normalize Git URL
+#' @param remote A character, short format "username/repo" or full URL
+#' @return A character, full URL
+#' @noRd
+normalize_git_url <- function(remote) {
+  # Check if this is already a full URL
+  if (grepl("^https://", remote)) {
+    # Extract the URL without the @commit part
+    url_parts <- strsplit(remote, "@")[[1]]
+    return(url_parts[1])
+  } else {
+    # Short format like "username/repo" - assume GitHub
+    parts <- strsplit(remote, "@")[[1]]
+    return(paste0("https://github.com/", parts[1]))
+  }
+}
+
+#' Parse Package Name and Version
+#' @param pkg_string A character, "name" or "name@version"
+#' @return A list with "name" and "version"
+#' @noRd
+parse_pkg_name_version <- function(pkg_string) {
+  parts <- strsplit(pkg_string, "@")[[1]]
+  list(
+    name = parts[1],
+    version = if (length(parts) > 1) parts[2] else "latest"
+  )
+}
+
+#' Check for GitHub PAT and set header if available
+#' @param h A curl handle
+#' @param repo A character, the repository name
+#' @param context A character, the context for the message
+#' @noRd
+check_github_pat <- function(
+  h,
+  repo,
+  context = "fetching the commit date from GitHub"
+) {
+  token <- Sys.getenv("GITHUB_PAT")
+
+  if (nzchar(token)) {
+    curl::handle_setheaders(h, Authorization = paste("token", token))
+  } else {
+    message(
+      paste0(
+        "When ",
+        context,
+        " from <<< ",
+        repo,
+        " >>>, no GitHub Personal Access Token found.\nPlease set GITHUB_PAT in your environment.\nFalling back to unauthenticated API request.\n"
+      )
+    )
+  }
+}
+
+#' Generate propagatedBuildInputs for Python packages
+#' @param imports A character vector of imports
+#' @param py_ver_attr A character, the Python version attribute
+#' @return A character, the Nix expression for propagatedBuildInputs
+#' @noRd
+generate_py_propagated_inputs <- function(imports, py_ver_attr) {
+  if (!is.null(imports) && length(imports) > 0 && any(imports != "")) {
+    # filter out empty strings
+    imports <- imports[imports != ""]
+    imports_string <- paste(imports, collapse = " ")
+    sprintf(
+      "propagatedBuildInputs = builtins.attrValues {\n        inherit (pkgs.%s) %s;\n      };",
+      py_ver_attr,
+      imports_string
+    )
+  } else {
+    "propagatedBuildInputs = [ ];"
+  }
 }

@@ -31,13 +31,16 @@ jobs:
           echo "GITHUB_PAT=${{ secrets.GITHUB_TOKEN }}" >> ~/.Renviron
         shell: bash
 
-      - uses: cachix/install-nix-action@v25
+      - uses: cachix/install-nix-action@v31
         with:
           nix_path: nixpkgs=https://github.com/rstats-on-nix/nixpkgs/archive/refs/heads/r-daily.tar.gz
 
       - uses: cachix/cachix-action@v14
         with:
           name: rstats-on-nix
+
+      - name: Build dev-env
+        run: nix-shell --quiet --pure -p cacert nix R rPackages.covr rPackages.codetools rPackages.xml2 rPackages.sys rPackages.devtools --run "Rscript -e \"sessionInfo()\""
 
       - name: devtools::test() via nix-shell
         run: nix-shell --quiet --pure -p cacert nix R rPackages.covr rPackages.codetools rPackages.xml2 rPackages.sys rPackages.devtools --run "Rscript -e \"devtools::test(stop_on_failure = TRUE)\""

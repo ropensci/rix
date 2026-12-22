@@ -42,6 +42,42 @@ testthat::test_that("Test fetchgit works with gitlab packages", {
   )
 })
 
+testthat::test_that("Test fetchgit works with custom Git hosts (Forgejo/Gitea)", {
+  testthat::skip_on_cran()
+  skip_if_not(nix_shell_available())
+  testthat::skip_if_not(
+    nzchar(Sys.which("git")),
+    "git command line tool is required"
+  )
+
+  result <- tryCatch(
+    fetchgit(
+      list(
+        package_name = "opusreader2",
+        repo_url = "https://codefloe.com/spectral-cockpit/opusreader2",
+        commit = "36a9b82835d42c039dc5e202337beb290bba7f85"
+      )
+    ),
+    error = function(e) {
+      if (
+        grepl(
+          "403|forbidden|Failed to clone|Failed to checkout|HTML page",
+          e$message,
+          ignore.case = TRUE
+        )
+      ) {
+        testthat::skip("Forgejo/Gitea server returned error or is unreachable")
+      }
+      stop(e)
+    }
+  )
+
+  testthat::expect_equal(
+    result,
+    "\n    opusreader2 = (pkgs.rPackages.buildRPackage {\n      name = \"opusreader2\";\n      src = pkgs.fetchgit {\n        url = \"https://codefloe.com/spectral-cockpit/opusreader2\";\n        rev = \"36a9b82835d42c039dc5e202337beb290bba7f85\";\n        sha256 = \"sha256-XGfHKhxeoVC5nvkW0OF0PPNBat8RtWWmF5s8Oc3jtBY=\";\n      };\n      propagatedBuildInputs = builtins.attrValues {\n        inherit (pkgs.rPackages) ;\n      };\n    });\n"
+  )
+})
+
 testthat::test_that("Test fetchgit works with packages with empty imports", {
   testthat::skip_on_cran()
   skip_if_not(nix_shell_available())
@@ -95,7 +131,10 @@ testthat::test_that("Test fetchgits", {
     fetchgits(pkg_list),
     expected_output
   )
-  on.exit(unlink(cache_file))
+  on.exit({
+    unlink(cache_file)
+    options(rix.commit_cache = character(0))
+  })
 })
 
 testthat::test_that("Test fetchgits works when PR is provided in a remote package, but does not use it", {
@@ -142,7 +181,10 @@ testthat::test_that("Test fetchgits works when PR is provided in a remote packag
     fetchgits(pkg_list),
     expected_output
   )
-  on.exit(unlink(cache_file))
+  on.exit({
+    unlink(cache_file)
+    options(rix.commit_cache = character(0))
+  })
 })
 
 testthat::test_that("Test fetchgits works when tag is provided in a remote package, but does not use it", {
@@ -166,7 +208,10 @@ testthat::test_that("Test fetchgits works when tag is provided in a remote packa
     fetchgits(pkg_list),
     expected_output
   )
-  on.exit(unlink(cache_file))
+  on.exit({
+    unlink(cache_file)
+    options(rix.commit_cache = character(0))
+  })
 })
 
 testthat::test_that("Test fetchzips works", {
@@ -315,6 +360,17 @@ testthat::test_that("get_commit_date tells you when no GitHub token is found", {
   )
 })
 
+testthat::test_that("get_commit_date works with Forgejo/Gitea platforms", {
+  testthat::skip_on_cran()
+  date <- get_commit_date(
+    repo = "spectral-cockpit/opusreader2",
+    commit_sha = "0885e740ccd70b1f6a03ef006b6ffa7409422426",
+    platform = "git",
+    base_url = "https://codefloe.com"
+  )
+  testthat::expect_match(date, "2026-08-25T23:18:42Z")
+})
+
 testthat::test_that("Test download_all_commits works with valid repo", {
   testthat::skip_on_cran()
   commits <- download_all_commits("ropensci/rix", "2025-01-10T07:05:02Z")
@@ -385,4 +441,75 @@ testthat::test_that("resolve_package_commit works with different input cases", {
     "Failed to get closest commit for user/nonexistent:"
   )
   testthat::expect_equal(result, "HEAD")
+})
+
+testthat::test_that("Private repos with HTTPS URL throw error", {
+  testthat::expect_error(
+    generate_git_nix_expression(
+      package_name = "testpkg",
+      repo_url = "https://github.com/user/repo",
+      commit = "abc123",
+      sri_hash = "sha256-test",
+      imports = "dplyr",
+      remotes = list(),
+      private = TRUE
+    ),
+    "Private repositories require SSH URLs"
+  )
+})
+
+# builds a minimal package fixture with the given 'Depends' field and no
+# NAMESPACE imports, so get_imports() output comes from 'Depends' alone.
+make_fixture <- function(depends) {
+  dir <- tempfile("depends_fixture")
+  dir.create(dir)
+  writeLines(
+    c("Package: fakepkg", "Version: 1.0.0", paste("Depends:", depends)),
+    file.path(dir, "DESCRIPTION")
+  )
+  writeLines('exportPattern("^[[:alpha:]]+")', file.path(dir, "NAMESPACE"))
+  file.path(dir, "DESCRIPTION")
+}
+
+testthat::test_that("get_imports drops R from Depends with spaced version", {
+  result <- get_imports(
+    make_fixture("R (>= 3.4), MASS"),
+    commit_date = "2026-08-01"
+  )
+  testthat::expect_identical(result$imports, "MASS")
+})
+
+testthat::test_that("get_imports drops R from Depends with unspaced version", {
+  # e.g. lavaan declares 'Depends: R(>= 3.4)', which used to leak a
+  # bare 'R' into the generated dependency list
+  result <- get_imports(
+    make_fixture("R(>= 3.4), MASS"),
+    commit_date = "2026-08-01"
+  )
+  testthat::expect_identical(result$imports, "MASS")
+})
+
+testthat::test_that("get_imports drops R from Depends without version", {
+  result <- get_imports(
+    make_fixture("R, MASS"),
+    commit_date = "2026-08-01"
+  )
+  testthat::expect_identical(result$imports, "MASS")
+})
+
+testthat::test_that("get_imports keeps packages whose name ends in R", {
+  # 'AER' ends in 'R' and must not be mistaken for the R dependency
+  result <- get_imports(
+    make_fixture("R (>= 3.4), AER (>= 3.4), MASS"),
+    commit_date = "2026-08-01"
+  )
+  testthat::expect_identical(result$imports, c("AER", "MASS"))
+})
+
+testthat::test_that("get_imports keeps ends-in-R packages with unspaced version", {
+  result <- get_imports(
+    make_fixture("R(>= 3.4), AER(>= 3.4)"),
+    commit_date = "2026-08-01"
+  )
+  testthat::expect_identical(result$imports, "AER")
 })

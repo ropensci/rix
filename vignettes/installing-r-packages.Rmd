@@ -1,8 +1,8 @@
 ---
-title: "d1 - Installing R and Python packages in a Nix environment"
+title: "Installing R and Python Packages in a Nix Environment"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{d1-installing-r-packages-in-a-nix-environment}
+  %\VignetteIndexEntry{Installing R and Python packages in a Nix environment}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -331,7 +331,6 @@ rix(
 )
 ```
 
-
 ## Installing local archives
 
 It is also possible to install packages from a local `tar.gz` file. For this,
@@ -351,6 +350,41 @@ been downloaded beforehand. If you want to include a local package that you are
 developing, make sure to first build it using `devtools::build()` to build the
 `.tar.gz` archive, but if you can, consider uploading the source code to your
 package on GitHub and installing it from GitHub instead.
+
+## Installing packages from private repositories
+
+If you need to install a package from a private Git repository, you can use the
+`private` parameter in the `git_pkgs` list. When `private = TRUE`, the package
+will be fetched using `builtins.fetchGit` with SSH authentication instead of
+`pkgs.fetchgit`. This requires:
+
+1. An SSH URL (e.g., `git@github.com:user/repo.git`)
+2. SSH keys configured and available in your SSH agent
+3. The `private = TRUE` flag set explicitly
+
+Note that this approach has some tradeoffs compared to public repositories:
+
+- ✅ Works seamlessly with your SSH keys for private repositories
+- ❌ Cannot be cached in Nix binary caches (less reproducible)
+- ❌ Requires SSH keys to be available during evaluation
+- ❌ May not work in pure Nix evaluation mode or some CI/CD environments
+
+Here is an example:
+
+```{r, eval = F}
+rix(
+  r_ver = "4.4.1",
+  git_pkgs = list(
+    package_name = "myPrivatePkg",
+    repo_url = "git@github.com:myorg/private-repo.git",
+    commit = "abc123def456",
+    private = TRUE
+  ),
+  overwrite = TRUE
+)
+```
+
+A warning will be displayed explaining these tradeoffs when you run this code.
 
 ## Installing Python packages
 
@@ -375,19 +409,111 @@ This will install Python 3.12, the `polars` and `great-tables` packages, but als
 `ipykernel` and `pip` to ensure the Python interpreter works correctly with IDEs 
 such as Positron.
 
+It is also possible to install packages from Git (using `git_pkgs`) or PyPI (using `pypi_pkgs`, 
+see `?rix`), but there is no guarantee that it will work. This is because these packages will 
+be installed from source, which might fail. Also, installing from Git or PyPI will **only** 
+work if the project uses a `pyproject.toml` file. If the package you want to install uses 
+a `setup.py` or `requirements.txt` file, it will not work.
+
+## Installing Python packages not available via nixpkgs (impure)
+
+Not all Python packages can be installed through Nix; unlike CRAN, Pypi doesn’t
+get automatically mirrored and individual packages fixed by volunteers. Instead, specific Python
+packages get packaged individually for Nix. Thus, it could very well be the case that a specific
+Python package (or version of a Python package) that you need for a project is not 
+available via nixpkgs.
+
+In this case, it is still possible to use Python-specific package managers, like `uv`, 
+to install packages. This is also useful if you work on a project with colleagues that 
+use `uv` and that don’t want (yet) to use Nix. `uv`, is 10-100x faster than `pip` and
+also generates a lock file for improved reproducibility.
+
+The idea is to install `uv` and let it install the project Python and Python packages:
+
+```{r, eval = F}
+rix(
+  ...,
+  system_pkgs = c("uv"),
+  ...
+)
+```
+
+And then use `uv` from your shell as you would usually. We recommend specifying Python packages
+in `pyproject.toml`, and specifying explicit versions (e.g., `scanpy==1.11.4`).
+Finally, we also recommend setting a shell hook to set up the virtual environment and install
+the packages from the `pyproject.toml` when entering the shell (mind the quotes):
+
+```r
+rix(
+  ...
+  system_pkgs = c("uv"),
+  shell_hook = "
+      if [ ! -f pyproject.toml ]; then
+        uv init
+      fi
+      uv sync
+      # Create alias so python uses uv's environment
+      alias python='uv run python'
+  ",
+)
+```
+
+After running `nix-shell`, `uv` should initialize a project using the Python version available in
+the Nix environment and install the dependencies declared in `pyproject.toml`. Synchronization
+runs each time `nix-shell` is called, but downloaded packages and builds are cached.
+
+To make sure everything works fine, you could simply start a Python interpreter and try to load
+`numpy`. This should work fine, but if it doesn’t, the following error could be raised:
+
+```bash
+ImportError:
+
+IMPORTANT: PLEASE READ THIS FOR ADVICE ON HOW TO SOLVE THIS ISSUE!
+
+Importing the numpy C-extensions failed. This error can happen for
+many reasons, often due to issues with your setup or how NumPy was
+installed.
+
+We have compiled some common reasons and troubleshooting tips at:
+
+    https://numpy.org/devdocs/user/troubleshooting-importerror.html
+
+Please note and check the following:
+
+  * The Python version is: Python3.13 from "/home/user/projects/rix_uv/.venv/bin/python3"
+  * The NumPy version is: "2.2.6"
+
+and make sure that they are the versions you expect. Please carefully study the
+documentation linked above for further help.
+
+Original error was: libstdc++.so.6: cannot open shared object file: No such file or directory
+```
+
+That is an issue when using *wheels* (wheels are binaries of Python packages
+that get installed by default using `uv`). These wheels expect certain libraries to be 
+in certain places. One way to solve this is to add the following to your shell hook:
+
+```r
+shellHook = ''
+   # Export LD_LIBRARY is required for python packages that dynamically load libraries, such as numpy 
+   export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (with pkgs; [ zlib gcc.cc glibc stdenv.cc.cc ])}":LD_LIBRARY_PATH;
+   ...
+```
+
+Your environment should now work.
+
+If this seems complicated: yes, and that is actually exactly the type of
+problems that Nix aims to solve. However, there are just too many Python
+packages to automate their inclusion into nixpkgs like how it’s done for R. If
+you can, prefer using the Python packages included in nixpkgs.
+
 ## Installing Julia packages
 
-Julia support is included as an experimental feature because Nix’s native
-handling of Julia is still a work in progress. At the moment, some transitive
-dependencies may fail to install. In many cases, explicitly adding those
-dependencies by hand will fix the problem; in other cases, it may not. If you
-run into issues when installing Julia packages as part of your environment
-build, please let us know by opening an issue.
-
-Additionally, date‑specific snapshots of the Julia registry only become
-available starting on the 2025-05-20. If you choose an earlier date, Nixpkgs
-will fall back to whatever registry snapshot was bundled at that time—which will
-be an older version.
+Unlike with R packages, date‑specific snapshots of the Julia registry only
+become available starting on the 2025-09-04. If you choose an earlier date,
+Nixpkgs will fall back to whatever registry snapshot was bundled at that
+time—which will be an older version, and it may not install successfully.
+So if you need Julia, use a date after the 2025-09-04.
 
 To add Julia packages, you can use the `jl_conf` argument of `rix()`. This list
 needs to first specify a Julia version, and then an atomic character vector of
@@ -395,22 +521,25 @@ packages:
 
 ```{r, eval = F}
 rix(
-  date = "2025-05-19",
+  date = "2025-09-04",
   r_pkgs = "ggplot2",
   jl_conf = list(
-    jl_version = "1.10",
+    jl_version = "1.11",
     jl_pkgs = c("TidierData", "GLM")
   ),
+  project_path = ".",
   overwrite = TRUE
 )
 ```
 
-This will install Julia 1.10, the `TidierData` and `GLM` packages.
+This will install Julia 1.11, the `TidierData` and `GLM` packages. You can
+also install the long-term support version of Julia by using `"lts"` as the
+`jl_version`.
 
 ## Converting from an renv.lock file
 
 `{rix}` also includes an `renv2nix()` function that converts an `renv.lock`
-file into a valid Nix expression. Read the vignette `vignette("f-renv2nix")`
+file into a valid Nix expression. Read the vignette `vignette("renv2nix")`
 to learn more.
 
 ## A complete example
@@ -561,7 +690,7 @@ rix(
 ```
 
 The next vignette,
-`vignette("d2-installing-system-tools-and-texlive-packages-in-a-nix-environment")`,
+`vignette("installing-system-tools")`,
 explains how you can install tools such as text editors, git, Quarto, TexLive
 packages, and any other tool available through `nixpkgs` for your development
 environments.

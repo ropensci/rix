@@ -2,8 +2,8 @@
 % Please edit documentation in R/rix_init.R
 \name{rix_init}
 \alias{rix_init}
-\title{Initiate and maintain an isolated, project-specific, and runtime-pure R
-setup via Nix.}
+\title{Initiate and Maintain an Isolated, Project-Specific, and Runtime-Pure R
+Setup via Nix.}
 \usage{
 rix_init(
   project_path,
@@ -62,7 +62,7 @@ later R session setup:
 \enumerate{
 \item \strong{Adjusting \code{R_LIBS_USER} path:}
 By default, the first path of \code{R_LIBS_USER} points to the user library
-outside the Nix store (see also \code{\link[base:libPaths]{base::.libPaths()}}). This creates
+outside the Nix store (see also \code{\link[base:.libPaths]{base::.libPaths()}}). This creates
 friction and potential impurity as R packages from the system's R user
 library are loaded. While this feature can be useful for interactively
 testing an R package in a Nix environment before adding it to a \code{.nix}
@@ -112,4 +112,8 @@ rix_init(
 }
 \seealso{
 \code{\link[=with_nix]{with_nix()}}
+
+Other core functions:
+\code{\link[=rix]{rix()}}
 }
+\concept{core functions}

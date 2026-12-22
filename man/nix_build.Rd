@@ -2,7 +2,7 @@
 % Please edit documentation in R/nix_build.R
 \name{nix_build}
 \alias{nix_build}
-\title{Invoke shell command \code{nix-build} from an R session}
+\title{Invoke Shell Command \code{nix-build} from an R Session}
 \usage{
 nix_build(
   project_path = getwd(),
@@ -26,7 +26,7 @@ launched, if the \code{nix_build()} call is assigned to an R object.
 Otherwise, it will be returned invisibly.
 }
 \description{
-Invoke shell command \code{nix-build} from an R session
+Invoke Shell Command \code{nix-build} from an R Session
 }
 \details{
 This function is a wrapper for the \code{nix-build} command-line interface.
@@ -42,3 +42,8 @@ If no custom arguments are provided, only the project directory is passed.
   nix_build(args = c("--max-jobs", "2", "--quiet"))
 }
 }
+\seealso{
+Other Nix execution:
+\code{\link[=with_nix]{with_nix()}}
+}
+\concept{Nix execution}

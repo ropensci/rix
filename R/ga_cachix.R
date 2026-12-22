@@ -1,15 +1,16 @@
-#' ga_cachix Build an environment on GitHub Actions and cache it on Cachix
+#' Build an Environment on GitHub Actions and Cache It on Cachix
 #' @details This function puts a `.yaml` file inside the `.github/workflows/`
 #'   folders on the root of your project. This workflow file will use the
 #'   projects `default.nix` file to generate the development environment on
 #'   GitHub Actions and will then cache the created binaries in Cachix. Create a
 #'   free account on Cachix to use this action. Refer to
-#'   `vignette("z-binary_cache")` for detailed instructions. Make sure to give
+#'   `vignette("binary-cache")` for detailed instructions. Make sure to give
 #'   read and write permissions to the GitHub Actions bot.
 #' @param cache_name String, name of your cache.
 #' @param path_default String, relative path (from the root directory of your project)
 #'   to the `default.nix` to build.
 #' @return Nothing, copies file to a directory.
+#' @family CI/CD
 #' @export
 #' @examples
 #' \dontrun{
@@ -42,43 +43,18 @@ ga_cachix <- function(cache_name, path_default) {
     mustWork = TRUE
   )
 
-  file.copy(source, path, overwrite = TRUE)
+  content <- readLines(source, warn = FALSE)
+  content <- gsub("CACHE_NAME", cache_name, content, fixed = TRUE)
+  content <- gsub("PATH_TO_DEFAULT_NIX", path_default, content, fixed = TRUE)
+
+  dest <- file.path(path, "cachix_dev_env.yaml")
+  writeLines(content, dest)
 
   if (identical(Sys.getenv("TESTTHAT"), "false")) {
     message("GitHub Actions workflow file saved to: ", path)
   }
 
-  # The sed command for Darwin is of the form "sed -i '' s/foo/bar"
-  # while on Linux it's "sed -i s/foo/bar"
-  darwin_specific_quotes <- if (Sys.info()["sysname"] == "Darwin") {
-    "'' "
-  } else {
-    ""
-  }
-
-  system(
-    paste0(
-      "sed -i ",
-      darwin_specific_quotes,
-      "'s/CACHE_NAME/",
-      cache_name,
-      "/g' ",
-      paste0(path, "/cachix_dev_env.yaml")
-    )
-  )
-
-  system(
-    paste0(
-      "sed -i ",
-      darwin_specific_quotes,
-      "'s/PATH_TO_DEFAULT_NIX/",
-      path_default,
-      "/g' ",
-      file.path(path, "cachix_dev_env.yaml")
-    )
-  )
-
   if (identical(Sys.getenv("TESTTHAT"), "true")) {
-    file.path(path, "cachix_dev_env.yaml")
+    dest
   }
 }

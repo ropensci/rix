@@ -1,4 +1,4 @@
-#' generate_header Internal function used to generate the header of the
+#' Internal Function Used to Generate the Header of the
 #' `default.nix` file.
 #' @param nix_repo Character. nixpkgs reop to use (upstream or rstats-on-nix
 #' fork) with latest commit hash.
@@ -13,14 +13,33 @@ generate_header <- function(nix_repo, r_version, rix_call, ide) {
   } else {
     allow_unfree <- ""
   }
+
+  has_sha256 <- !is.null(nix_repo$sha256) &&
+    !is.na(nix_repo$sha256) &&
+    nzchar(nix_repo$sha256)
+
+  if (has_sha256) {
+    fetch_tarball_expr <- sprintf(
+      'pkgs = import (fetchTarball {\n    url = "%s";\n    sha256 = "%s";\n  }) {%s};',
+      nix_repo$url,
+      nix_repo$sha256,
+      allow_unfree
+    )
+  } else {
+    fetch_tarball_expr <- sprintf(
+      'pkgs = import (fetchTarball "%s") {%s};',
+      nix_repo$url,
+      allow_unfree
+    )
+  }
+
   if (identical(Sys.getenv("TESTTHAT"), "true")) {
     sprintf(
       '
 let
-  pkgs = import (fetchTarball "%s") {%s};
+  %s
 ',
-      nix_repo$url,
-      allow_unfree
+      fetch_tarball_expr
     )
   } else {
     # Generate the correct text for the header depending on wether
@@ -51,15 +70,14 @@ let
 # which will install R %s.
 # Report any issues to https://github.com/ropensci/rix
 let
- pkgs = import (fetchTarball "%s") {%s};
+  %s
 ',
         rix_version,
         Sys.Date(),
         generate_rix_call(rix_call, nix_repo),
         nix_revision,
         r_ver_text,
-        nix_url,
-        allow_unfree
+        fetch_tarball_expr
       )
     } else {
       # if we're using rstats-on-nix
@@ -72,19 +90,18 @@ let
 # Apple Silicon computers.
 # Report any issues to https://github.com/ropensci/rix
 let
- pkgs = import (fetchTarball "%s") {%s};
+  %s
 ',
         rix_version,
         Sys.Date(),
         generate_rix_call(rix_call, nix_repo),
-        nix_url,
-        allow_unfree
+        fetch_tarball_expr
       )
     }
   }
 }
 
-#' generate_rix_call Internal function used to generate the call to `rix()` as
+#' Internal function used to generate the call to `rix()` as
 #' shown in `default.nix`
 #' @param rix_call Character, call to rix().
 #' @param nix_repo Character. nixpkgs reop to use (upstream or rstats-on-nix
@@ -103,7 +120,7 @@ generate_rix_call <- function(rix_call, nix_repo) {
 }
 
 
-#' Internal function that formats the R package names correctly for Nix.
+#' Internal Function That Formats the R Package Names Correctly for Nix.
 #' @param r_pkgs Character, list of R packages to install.
 #' @noRd
 get_rpkgs <- function(r_pkgs, ide) {
@@ -138,7 +155,7 @@ get_rpkgs <- function(r_pkgs, ide) {
   )
 }
 
-#' generate_rpkgs Internal function that generates the string containing the
+#' Internal function that generates the string containing the
 #' correct Nix expression to get R packages.
 #' @param rPackages Character, list of R packages to install.
 #' @param flag_rpkgs Character, are there any R packages at all?
@@ -160,7 +177,7 @@ generate_rpkgs <- function(rPackages, flag_rpkgs) {
 }
 # nolint end
 
-#' generate_local_r_pkgs Internal function that generates the string containing
+#' Internal function that generates the string containing
 #' the correct Nix expression for installing local packages
 #' @param local_r_pkgs Character, list of local R packages to install.
 #' @param flag_local_r_pkgs Character, are there any local R packages at all?
@@ -180,28 +197,27 @@ generate_local_r_pkgs <- function(local_r_pkgs, flag_local_r_pkgs) {
   }
 }
 
-#' generate_tex_pkgs Internal function that generates the string containing the
+#' Internal function that generates the string containing the
 #' correct Nix expression to get LaTeX packages.
 #' @param tex_pkgs Character, list of LaTeX packages to install.
 #' @noRd
 generate_tex_pkgs <- function(tex_pkgs) {
   if (!is.null(tex_pkgs)) {
-    tex_pkgs <- unique(c("scheme-small", sort(tex_pkgs)))
+    tex_pkgs <- setdiff(sort(unique(tex_pkgs)), "scheme-small")
 
     tex_pkgs <- paste(c("", tex_pkgs), collapse = "\n      ")
 
     sprintf(
       "
-  tex = (pkgs.texlive.combine {
-    inherit (pkgs.texlive) %s;
-  });
+  tex = (pkgs.texliveSmall.withPackages (ps: with ps; [%s
+  ]));
 ",
       tex_pkgs
     )
   }
 }
 
-#' generate_py_conf Internal function that generates the string containing the
+#' Internal function that generates the string containing the
 #' correct Nix expression to get Python packages.
 #' @param py_conf List. A list of two elements, `py_version` and `py_conf`.
 #'   `py_version` must be of the form `"3.12"` for Python 3.12 and `py_conf`
@@ -220,24 +236,60 @@ generate_py_conf <- function(py_conf, flag_py_conf) {
     )
 
     # I'm adding pip and ipykernel because Positron complains otherwise
-    py_conf <- paste(
+    py_pkgs_str <- paste(
       c("", "pip", "ipykernel", sort(py_conf$py_pkgs)),
       collapse = "\n      "
     )
 
+    # Python packages from git
+    py_git_pkgs_str <- if (!is.null(py_conf$git_pkgs)) {
+      fetch_py_gits(py_conf$git_pkgs, py_version)
+    } else {
+      ""
+    }
+
+    # Python packages from PyPI
+    py_pypi_pkgs_str <- if (!is.null(py_conf$pypi_pkgs)) {
+      fetch_pypis(py_conf$pypi_pkgs, py_version)
+    } else {
+      ""
+    }
+
+    extra_pkgs_defs <- paste(py_git_pkgs_str, py_pypi_pkgs_str, collapse = "\n")
+
+    # Extract names of extra packages to add to the list
+    # Matches "  name = ("
+    extra_pkgs_names <- unlist(regmatches(
+      extra_pkgs_defs,
+      gregexpr(
+        "(?<=\\s)[a-zA-Z0-9_]+(?=\\s*=\\s*\\()",
+        extra_pkgs_defs,
+        perl = TRUE
+      )
+    ))
+
+    extra_pkgs_list <- if (length(extra_pkgs_names) > 0) {
+      paste0(" ++ [ ", paste(extra_pkgs_names, collapse = " "), " ]")
+    } else {
+      ""
+    }
+
     sprintf(
       "
+%s
   pyconf = builtins.attrValues {
     inherit (pkgs.%s) %s;
-  };
+  }%s;
 ",
+      extra_pkgs_defs,
       py_version,
-      py_conf
+      py_pkgs_str,
+      extra_pkgs_list
     )
   }
 }
 
-#' generate_jl_conf Internal function that generates the string containing the
+#' Internal function that generates the string containing the
 #' correct Nix expression to get Jlthon packages.
 #' @param jl_conf List. A list of two elements, `jl_version` and `jl_conf`.
 #'   `jl_version` must be of the form `"1.10"` for Julia 1.10. Leave empty to
@@ -276,7 +328,7 @@ generate_jl_conf <- function(jl_conf, flag_jl_conf) {
   }
 }
 
-#' get_system_pkgs Internal function that formats the system package names
+#' Internal function that formats the system package names
 #' correctly for Nix.
 #' @param system_pkgs Character, list of system packages to install.
 #' @param r_pkgs Character, list of R packages to install.
@@ -325,7 +377,7 @@ get_system_pkgs <- function(system_pkgs, r_pkgs, py_conf, ide) {
 }
 
 
-#' generate_system_pkgs Internal function that generates the string containing
+#' Internal function that generates the string containing
 #' the correct Nix expression to get system packages.
 #' @param system_pkgs Character, list of system packages to install.
 #' @param r_pkgs Character, list of R packages packages to install.
@@ -347,7 +399,7 @@ generate_system_pkgs <- function(system_pkgs, r_pkgs, py_conf, ide) {
 }
 
 
-#' generate_git_archived_pkgs Internal function that generates the string
+#' Internal function that generates the string
 #' containing the correct Nix expression to get system packages.
 #' @param git_pkgs Character, list of R packages to install from GitHub.
 #' @param archive_pkgs Character, list of R packages to install from the CRAN
@@ -368,7 +420,7 @@ generate_git_archived_pkgs <- function(
   }
 }
 
-#' generate_locale_variables Internal function that generates the string
+#' Internal function that generates the string
 #' containing the correct Nix expression to set locales.
 #' @noRd
 generate_locale_variables <- function() {
@@ -408,7 +460,7 @@ generate_locale_variables <- function() {
 }
 
 
-#' generate_wrapped_pkgs Internal function that generates the string containing
+#' Internal function that generates the string containing
 #' the correct Nix expression to get wrapped packages.
 #' @param ide Character, defaults to "other". If you wish to use RStudio to work
 #'   interactively use "rstudio" or "rserver" for the server version. Use "code"
@@ -440,7 +492,7 @@ generate_wrapped_pkgs <- function(
     sprintf(
       "
   wrapped_pkgs = pkgs.%s.override {
-    packages = [ %s %s %s ];
+    packages = pkgs.lib.flatten [ %s %s %s ];
     %s
   };
 ",
@@ -457,7 +509,7 @@ generate_wrapped_pkgs <- function(
 }
 
 
-#' generate_wrapped_pkgs Internal function that generates the string containing
+#' Internal function that generates the string containing
 #' the correct Nix expression to get wrapped packages.
 #' @param flag_git_archive Character, are there R packages from GitHub at all?
 #' @param flag_rpkgs Character, are there any R packages at all?
@@ -467,6 +519,7 @@ generate_wrapped_pkgs <- function(
 #' @param flag_local_r_pkgs Character, are there any wrapped packages at all?
 #' @param flag_wrapper Character, are there any wrapped packages at all?
 #' @param shell_hook Character, the mkShell's shellHook.
+#' @param system_pkgs Character, list of system packages (to check for uv).
 #' @noRd
 generate_shell <- function(
   flag_git_archive,
@@ -477,8 +530,25 @@ generate_shell <- function(
   flag_jl_conf,
   flag_local_r_pkgs,
   flag_wrapper,
-  shell_hook
+  shell_hook,
+  system_pkgs = NULL
 ) {
+  # Generate Python-specific shell hooks (LD_LIBRARY_PATH for uv, PYTHONPATH for py_src_dir)
+  py_shell_hook <- generate_py_shell_hook(py_conf, system_pkgs)
+
+  # Combine shell hooks
+  all_hooks <- c(py_shell_hook, shell_hook)
+  all_hooks <- all_hooks[nzchar(all_hooks)]
+  combined_hook <- if (length(all_hooks) > 0) {
+    paste0(
+      "shellHook = ''\n    ",
+      paste(all_hooks, collapse = "\n    "),
+      "\n  '';"
+    )
+  } else {
+    ""
+  }
+
   gsub(
     "(?<=\\S) {2,}",
     " ",
@@ -488,7 +558,7 @@ generate_shell <- function(
     %s
     %s
     %s
-    buildInputs = [ %s %s %s %s %s system_packages %s %s ];
+    buildInputs = pkgs.lib.flatten [ %s %s %s %s %s system_packages %s %s ];
     %s
   };",
       generate_locale_archive(detect_os()),
@@ -501,13 +571,13 @@ generate_shell <- function(
       flag_jl_conf,
       flag_local_r_pkgs,
       flag_wrapper,
-      shell_hook
+      combined_hook
     ),
     perl = TRUE
   )
 }
 
-#' generate_inherit Inherit pkgs shell for compatibility with rixpress
+#' Inherit pkgs shell for compatibility with rixpress
 #' @noRd
 generate_inherit <- function() {
   sprintf(
@@ -519,7 +589,7 @@ in
   )
 }
 
-#' remove_empty_lines Internal function to post-processes `default.nix`
+#' Internal function to post-processes `default.nix`
 #' files. Remove 2+ consecutive empty lines, only leaving one.
 #' @param default.nix Character, default.nix lines.
 #' @importFrom utils head
@@ -541,6 +611,44 @@ generate_set_reticulate <- function(py_conf, flag_py_conf) {
       gsub("\\.", "", py_conf$py_version)
     )
     paste0('RETICULATE_PYTHON = "${pkgs.', py_version, '}/bin/python";\n')
+  }
+}
+
+#' generate_py_shell_hook Helper to generate Python-specific shell hooks
+#' @param py_conf Python configuration list
+#' @param system_pkgs System packages list (to check for uv)
+#' @noRd
+generate_py_shell_hook <- function(py_conf, system_pkgs) {
+  hooks <- c()
+
+  # Add LD_LIBRARY_PATH if uv is in system_pkgs
+  # Required for Python packages that dynamically load libraries (e.g., numpy)
+  if ("uv" %in% system_pkgs) {
+    ld_library_hook <- paste0(
+      "export LD_LIBRARY_PATH=",
+      '"${pkgs.lib.makeLibraryPath (with pkgs; [ zlib gcc.cc glibc stdenv.cc.cc ])}":$LD_LIBRARY_PATH;'
+    )
+    hooks <- c(hooks, ld_library_hook)
+  }
+
+  # Add PYTHONPATH if py_src_dir is specified (for local package development)
+  if (
+    !is.null(py_conf) &&
+      !is.null(py_conf$py_src_dir) &&
+      nzchar(py_conf$py_src_dir)
+  ) {
+    pythonpath_hook <- paste0(
+      'export PYTHONPATH=$PWD/',
+      py_conf$py_src_dir,
+      ':$PYTHONPATH;'
+    )
+    hooks <- c(hooks, pythonpath_hook)
+  }
+
+  if (length(hooks) > 0) {
+    paste(hooks, collapse = "\n    ")
+  } else {
+    ""
   }
 }
 

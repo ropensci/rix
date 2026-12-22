@@ -1,8 +1,8 @@
 ---
-title: "z - Advanced topic: Using Nix inside Docker"
+title: "Using Nix Inside Docker"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{z-advanced-topic-using-nix-inside-docker}
+  %\VignetteIndexEntry{Using Nix inside Docker}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -233,7 +233,7 @@ docker run --rm -p 3838:3838 --name my_container shiny_app
 
 ## NixOS
 
-You can also your image from the [NixOS Docker
+You can also base your image on the [NixOS Docker
 image](https://hub.docker.com/r/nixos/nix/) instead of Ubuntu, in which
 case you don't need to install Nix. NixOS is a full GNU/Linux
 distribution that uses Nix as its system package manager.

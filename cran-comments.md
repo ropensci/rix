@@ -1,3 +1,60 @@
+## 15-11-2026 Submission, version 0.18.6
+
+R CMD check using R-devel and release on win-builder:
+
+```
+OK
+```
+
+
+
+## 18-02-2026 Submission, version 0.18.2
+
+R CMD check using R-devel and release on win-builder:
+
+```
+OK
+```
+
+## 28-01-2026 Submission, version 0.18.1
+
+R CMD check using R-devel and release on win-builder:
+
+```
+OK
+```
+
+## 16-01-2026 Submission, version 0.17.4
+
+R CMD check using R-devel and release on win-builder:
+
+```
+OK
+```
+
+`urlchecker::url_check()` gives out warnings but the affected
+urls should stay as they are for historical reasons.
+
+## 11-09-2025 Submission, version 0.17.2
+
+R CMD check using R-devel and release on win-builder:
+
+```
+OK
+```
+
+## 04-09-2025 Submission, version 0.17.1 second attempt
+
+First submission resulted in this note:
+
+```
+Found the following (possibly) invalid URLs:
+  URL: https://matrix.to/#/#r:nixos.org
+```
+
+This url is however correct, but replacing the second `#`
+with %23 solved it.
+
 ## 24-04-2025 Submission, version 0.16.0
 
 R CMD check using R-devel with win-builder:

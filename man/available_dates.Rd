@@ -2,7 +2,7 @@
 % Please edit documentation in R/available_r.R
 \name{available_dates}
 \alias{available_dates}
-\title{List available dates.}
+\title{List Available Dates for R and Bioconductor Releases}
 \usage{
 available_dates()
 }
@@ -10,8 +10,14 @@ available_dates()
 A character vector containing the available dates
 }
 \description{
-List available dates.
+List Available Dates for R and Bioconductor Releases
 }
 \examples{
 available_dates()
 }
+\seealso{
+Other available versions:
+\code{\link[=available_df]{available_df()}},
+\code{\link[=available_r]{available_r()}}
+}
+\concept{available versions}

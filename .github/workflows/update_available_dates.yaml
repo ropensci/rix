@@ -17,7 +17,6 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - uses: DeterminateSystems/nix-installer-action@main
-    - uses: DeterminateSystems/magic-nix-cache-action@main
 
     - name: Set branch_date as today
       id: set_date
@@ -30,9 +29,22 @@ jobs:
     - name: Access Payload Data
       run: echo "${{ env.branch_date }}"
 
-    - name: Update available_df.csv
+    - name: Compute tarball hash and update available_df.csv
       run: |
-          echo "\"${{ env.year_date }}\",\"4.5.0\",\"3.21\",\"${{ env.branch_date }}\",\"supported\",\"supported\",\"might work\"" >> inst/extdata/available_df.csv
+          set -euo pipefail
+          url="https://github.com/rstats-on-nix/nixpkgs/archive/${{ env.branch_date }}.tar.gz"
+          sha256=$(nix-prefetch-url --unpack "$url" | tail -1)
+          if [ -z "$sha256" ]; then
+            echo "::error::could not compute the hash of $url"
+            exit 1
+          fi
+          # The workflow can run more than once for the same date (the
+          # snapshot branch may get further commits after the first run).
+          # Replace that date's row instead of appending a duplicate: rix
+          # uses the first row that matches a date, so a second row with the
+          # new hash would never be read.
+          sed -i '/,"${{ env.branch_date }}",/d' inst/extdata/available_df.csv
+          echo "\"${{ env.year_date }}\",\"4.6.2\",\"3.24\",\"${{ env.branch_date }}\",\"supported\",\"supported\",\"unsupported\",\"$sha256\"" >> inst/extdata/available_df.csv
 
     - name: Push changes to update_default.nix branch
       run: |

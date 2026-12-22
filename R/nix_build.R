@@ -1,4 +1,4 @@
-#' Invoke shell command `nix-build` from an R session
+#' Invoke Shell Command `nix-build` from an R Session
 #' @param project_path Path to the folder where the `default.nix` file resides.
 #' @param message_type Character vector with messaging type. Either `"simple"`
 #' (default), `"quiet"` for no messaging, or `"verbose"`.
@@ -12,6 +12,7 @@
 #'   Users can supply any flags supported by `nix-build` via the `args` parameter.
 #'   If no custom arguments are provided, only the project directory is passed.
 #' @importFrom tools pskill
+#' @family Nix execution
 #' @export
 #' @examples
 #' \dontrun{
