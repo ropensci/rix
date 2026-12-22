@@ -12,7 +12,7 @@ permissions:
 jobs:
   run-x86_64-linux:
     name: nix builder for Ubuntu
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
 
@@ -35,11 +35,11 @@ jobs:
         nix-build --quiet ./inst/extdata/default.nix
         nix-shell --quiet ./inst/extdata/default.nix
 
-  run-x86_64-darwin:
-    name: nix builder for MacOS X86_64
+  run-darwin:
+    name: nix builder for MacOS 
     # the DeterminateSystems action currently uses macos-14
     # https://github.com/DeterminateSystems/nix-installer-action/blob/main/.github/workflows/ci.yml
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
     - uses: actions/checkout@v4
     - name: Install Nix
