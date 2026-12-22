@@ -84,7 +84,7 @@ for example \code{jl_conf = c("TidierData", "TidierPlots")}.}
     \item{\code{ide}}{Character, defaults to "none". If you wish to use RStudio to work
 interactively use "rstudio" or "rserver" for the server version. Use "code"
 for Visual Studio Code or "codium" for Codium, or "positron" for Positron.
-You can also use "radian", an interactive REPL. This will install a
+You can also use \code{"radian"} or \code{"arf"}, interactive R REPLs. This will install a
 project-specific version of the chosen editor which will be differrent than
 the one already present in your system (if any). For other editors or if
 you want to use an editor already installed on your system (which will

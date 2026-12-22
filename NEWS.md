@@ -1,5 +1,12 @@
 # rix 0.19.0 (2026-xx-xx)
 
+## New features
+
+- `rix()`: added support for `ide = "arf"`, the Rust-based R console
+  (Alternative R Frontend, via `pkgs.arfWrapper`, available from `2026-10-13` /
+  R 4.6.1 onward). `tar_nix_ga()`'s `run-pipeline.yaml` also rewrites
+  `arfWrapper` to `rWrapper` for CI runs.
+
 ## Bug fixes
 
 - `rix()`: when `ide = "radian"` is combined with `py_conf`, `radianWrapper`

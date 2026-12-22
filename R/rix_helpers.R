@@ -464,9 +464,9 @@ generate_locale_variables <- function() {
 #' the correct Nix expression to get wrapped packages.
 #' @param ide Character, defaults to "other". If you wish to use RStudio to work
 #'   interactively use "rstudio" or "rserver" for the server version. Use "code"
-#'   for Visual Studio Code. You can also use "radian", an interactive REPL. For
-#'   other editors, use "other". This has been tested with RStudio, VS Code and
-#'   Emacs. If other editors don't work, please open an issue.
+#'   for Visual Studio Code. You can also use "radian" or "arf", interactive
+#'   REPLs. For other editors, use "other". This has been tested with RStudio,
+#'   VS Code and Emacs. If other editors don't work, please open an issue.
 #' @param attrib Character, set the correct wrapper for the Nix expression.
 #' @param flag_git_archive Character, are there R packages from GitHub at all?
 #' @param flag_rpkgs Character, are there any R packages at all?
@@ -486,7 +486,7 @@ generate_wrapped_pkgs <- function(
   py_conf,
   flag_py_conf
 ) {
-  if (flag_rpkgs == "") {
+  if (flag_rpkgs == "" && ide != "arf") {
     return(NULL)
   } else if (ide %in% names(attrib)) {
     sprintf(
