@@ -1,4 +1,15 @@
-# rix 0.18.6 (2026-xx-xx) 
+# rix 0.19.0 (2026-xx-xx)
+
+## Bug fixes
+
+- `renv2nix()`: packages without a `RemoteHost` field (such as `Source = "Local"`)
+  or with an empty/missing `Source` or `RemoteHost` no longer cause an
+  `argument is of length zero` error; they now emit a warning reporting `(none)`
+  as the remote host and are skipped. `renv_remote_pkgs()` also handles missing
+  `RemoteHost` cleanly when `host` is specified. By @chenyangsu, see #656.
+
+
+# rix 0.18.6 (2026-11-15)
 
 ## Bug fixes
 
