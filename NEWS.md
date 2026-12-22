@@ -1,4 +1,4 @@
-# rix (development version)
+# rix 0.20.0 (2026-xx-xx)
 
 
 # rix 0.19.0 (2026-12-22)
