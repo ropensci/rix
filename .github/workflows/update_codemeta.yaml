@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
   
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Create this folder to silence warning
         run: mkdir -p ~/.nix-defexpr/channels
@@ -34,7 +34,7 @@ jobs:
         if: env.has_changes == 'true'
         uses: DeterminateSystems/nix-installer-action@main
 
-      - uses: cachix/cachix-action@v15
+      - uses: cachix/cachix-action@v18
         if: env.has_changes == 'true'
         with:
           name: rstats-on-nix

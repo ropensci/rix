@@ -1,0 +1,58 @@
+# Integration test for hash_git_clone() fallback using git and nix-hash
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+name: test-hash-git-clone
+
+permissions:
+  contents: read
+
+jobs:
+  hash-git-clone:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create this folder to silence warning
+        run: mkdir -p ~/.nix-defexpr/channels
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - uses: cachix/cachix-action@v18
+        with:
+          name: rstats-on-nix
+          authToken: '${{ secrets.CACHIX_AUTH }}'
+
+      - name: Test hash_git_clone() against a local git repository
+        run: |
+          nix-shell --quiet default.nix --run 'Rscript -e "
+            devtools::load_all(quiet = TRUE)
+            repo_dir <- tempfile(\"rix-local-git-\")
+            dir.create(repo_dir)
+            writeLines(
+              c(\"Package: clonepkg\", \"Version: 0.1.0\", \"Depends: R(>= 3.4)\", \"Imports: dplyr\"),
+              file.path(repo_dir, \"DESCRIPTION\")
+            )
+            writeLines(\"# dummy\", file.path(repo_dir, \"NAMESPACE\"))
+            system2(\"git\", c(\"init\", repo_dir))
+            system2(\"git\", c(\"-C\", repo_dir, \"config\", \"user.email\", \"ci@example.com\"))
+            system2(\"git\", c(\"-C\", repo_dir, \"config\", \"user.name\", \"CI\"))
+            system2(\"git\", c(\"-C\", repo_dir, \"add\", \".\"))
+            system2(\"git\", c(\"-C\", repo_dir, \"commit\", \"-m\", \"init\"))
+            sha <- trimws(system2(\"git\", c(\"-C\", repo_dir, \"rev-parse\", \"HEAD\"), stdout = TRUE))
+
+            res <- nixr::hash_git_clone(paste0(\"file://\", repo_dir), sha)
+            stopifnot(
+              grepl(\"^sha256-\", res\$sri_hash),
+              identical(res\$deps\$package, \"clonepkg\"),
+              identical(res\$deps\$imports, \"dplyr\")
+            )
+            cat(\"hash_git_clone OK:\", res\$sri_hash, \"\n\")
+          "'

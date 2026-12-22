@@ -61,7 +61,7 @@
 #' @param ide Character, defaults to "none". If you wish to use RStudio to work
 #'   interactively use "rstudio" or "rserver" for the server version. Use "code"
 #'   for Visual Studio Code or "codium" for Codium, or "positron" for Positron.
-#'   You can also use "radian", an interactive REPL. This will install a
+#'   You can also use `"radian"` or `"arf"`, interactive R REPLs. This will install a
 #'   project-specific version of the chosen editor which will be differrent than
 #'   the one already present in your system (if any). For other editors or if
 #'   you want to use an editor already installed on your system (which will
@@ -115,7 +115,7 @@
 #'   possible to use Positron by setting the `ide` argument to `"positron"`.
 #'   Setting the `ide` argument to an editor will install it from Nix, meaning
 #'   that each of your projects can have a dedicated IDE (or IDE version).
-#'   `"radian"` and `"rserver"` are also options.
+#'   `"arf"`, `"radian"` and `"rserver"` are also options.
 #'
 #'   Instead of using Nix to install an IDE, you can also simply use the one you
 #'   have already installed on your system, with the exception of RStudio which
@@ -256,6 +256,7 @@ rix <- function(
     !(ide %in%
       c(
         "none",
+        "arf",
         "code",
         "codium",
         "positron",
@@ -265,7 +266,7 @@ rix <- function(
       ))
   ) {
     stop(
-      "'ide' must be one of 'none', 'code', 'codium', 'positron', 'radian', 'rstudio', 'rserver'"
+      "'ide' must be one of 'none', 'arf', 'code', 'codium', 'positron', 'radian', 'rstudio', 'rserver'"
     )
   }
 
@@ -321,15 +322,37 @@ before continuing."
     )
   }
 
-  if (!is.null(jl_conf) && date < as.Date("2025-09-04")) {
+  if (
+    !is.null(jl_conf) &&
+      ((!is.null(date) && as.Date(date) < as.Date("2025-09-04")) ||
+        (is.null(date) &&
+          !is.null(r_ver) &&
+          grepl("^[0-9]+\\.[0-9]+\\.[0-9]+$", r_ver) &&
+          package_version(r_ver) < package_version("4.5.1")))
+  ) {
     warning(
-      "Julia support is only guaranteed from 2025-09-04 onward.",
+      "Julia support is only guaranteed from 2025-09-04 onward. ",
       "If environment building fails, try using a later date."
+    )
+  }
+
+  if (
+    ide == "arf" &&
+      ((!is.null(date) && as.Date(date) < as.Date("2026-10-13")) ||
+        (is.null(date) &&
+          !is.null(r_ver) &&
+          grepl("^[0-9]+\\.[0-9]+\\.[0-9]+$", r_ver) &&
+          package_version(r_ver) < package_version("4.6.1")))
+  ) {
+    warning(
+      "'arf' is only available from 2026-10-13 (R 4.6.1) onward. ",
+      "If environment building fails, try using a later date or R version."
     )
   }
 
   # Wrapper attributes to be used later
   attrib <- c(
+    arf = "arfWrapper",
     radian = "radianWrapper",
     rstudio = "rstudioWrapper",
     rserver = "rstudioServerWrapper"
@@ -339,8 +362,11 @@ before continuing."
     message_type != "quiet" &&
       Sys.info()["sysname"] == "Darwin" &&
       ide == "rstudio" &&
-      ((r_ver < "4.4.3" && is.null(date)) ||
-        (is.null(r_ver) && date < as.Date("2025-02-28")))
+      ((!is.null(date) && as.Date(date) < as.Date("2025-02-28")) ||
+        (is.null(date) &&
+          !is.null(r_ver) &&
+          grepl("^[0-9]+\\.[0-9]+\\.[0-9]+$", r_ver) &&
+          package_version(r_ver) < package_version("4.4.3")))
   ) {
     warning(
       "Your operating system is detected as macOS, but you selected 'rstudio'
@@ -446,7 +472,12 @@ for more details."
 
   # If there are wrapped packages (for example for RStudio), passes the "wrapped_pkgs"
   # to buildInputs
-  flag_wrapper <- if (ide %in% names(attrib) && flag_rpkgs != "") {
+  flag_wrapper <- if (
+    ide %in%
+      names(attrib) &&
+      (any(nzchar(c(flag_rpkgs, flag_git_archive, flag_local_r_pkgs))) ||
+        ide == "arf")
+  ) {
     "wrapped_pkgs"
   } else {
     ""
@@ -483,7 +514,9 @@ for more details."
       attrib,
       flag_git_archive,
       flag_rpkgs,
-      flag_local_r_pkgs
+      flag_local_r_pkgs,
+      py_conf,
+      flag_py_conf
     ),
     generate_shell(
       flag_git_archive,

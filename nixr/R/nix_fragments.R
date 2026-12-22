@@ -419,13 +419,19 @@ generate_locale_variables <- function() {
 #' @param flag_git_archive Character, are there R packages from GitHub at all?
 #' @param flag_rpkgs Character, are there any R packages at all?
 #' @param flag_local_r_pkgs Character, are there any local R packages at all?
+#' @param py_conf List or NULL, Python configuration with `py_version` and
+#'   `py_pkgs`.
+#' @param flag_py_conf Character, `"pyconf"` if Python packages are requested,
+#'   `""` otherwise.
 #' @export
 generate_wrapped_pkgs <- function(
   ide,
   attrib,
   flag_git_archive,
   flag_rpkgs,
-  flag_local_r_pkgs
+  flag_local_r_pkgs,
+  py_conf = NULL,
+  flag_py_conf = ""
 ) {
   stopifnot(
     "`ide` must be a character scalar." = is.character(ide) &&
@@ -441,24 +447,66 @@ generate_wrapped_pkgs <- function(
     "`flag_local_r_pkgs` must be a character scalar." = is.character(
       flag_local_r_pkgs
     ) &&
-      length(flag_local_r_pkgs) == 1L
+      length(flag_local_r_pkgs) == 1L,
+    "`py_conf` must be NULL or a list." = is.null(py_conf) || is.list(py_conf),
+    "`flag_py_conf` must be a character scalar." = is.character(flag_py_conf) &&
+      length(flag_py_conf) == 1L
   )
-  if (flag_rpkgs == "") {
+  if (
+    !any(nzchar(c(flag_rpkgs, flag_git_archive, flag_local_r_pkgs))) &&
+      ide != "arf"
+  ) {
     return(NULL)
   } else if (ide %in% names(attrib)) {
     sprintf(
       "
   wrapped_pkgs = pkgs.%s.override {
-    packages = pkgs.lib.flatten [ %s %s %s ];
+    packages = pkgs.lib.flatten [ %s %s %s ];%s
   };
 ",
       attrib[ide],
       flag_git_archive,
       flag_rpkgs,
-      flag_local_r_pkgs
+      flag_local_r_pkgs,
+      generate_radian_py_override(ide, py_conf, flag_py_conf)
     )
   } else {
     NULL
+  }
+}
+
+#' Helper to sync radian's Python version with `py_conf`
+#'
+#' Sets `radian`'s Python version to match the one requested in `py_conf` so
+#' that `{reticulate}` inside `radian` uses the requested Python version rather
+#' than `radian`'s default Python. Handles both newer nixpkgs (where `radian`
+#' is a top-level package taking `python3Packages`) and older nixpkgs (where
+#' `radian` lives under `python3XXPackages`).
+#' @param ide Character, IDE selected by the user.
+#' @param py_conf List or NULL, Python configuration with `py_version`.
+#' @param flag_py_conf Character, `"pyconf"` if Python packages are requested.
+#' @noRd
+generate_radian_py_override <- function(
+  ide,
+  py_conf,
+  flag_py_conf
+) {
+  if (ide != "radian" || flag_py_conf == "") {
+    ""
+  } else {
+    py_pkgs_attr <- paste0(
+      "python",
+      gsub("\\.", "", py_conf$py_version),
+      "Packages"
+    )
+    paste0(
+      "\n    radian = if pkgs ? radian then pkgs.radian.override { ",
+      "python3Packages = pkgs.",
+      py_pkgs_attr,
+      "; } else pkgs.",
+      py_pkgs_attr,
+      ".radian;"
+    )
   }
 }
 
@@ -666,8 +714,9 @@ generate_locale_archive <- function(os) {
   )
   if (os == "Linux" || os == "Darwin") {
     paste0(
-      'LOCALE_ARCHIVE = if pkgs.stdenv.hostPlatform.isx86_64 && pkgs.stdenv.isLinux then ',
-      '\"${pkgs.glibcLocales}/lib/locale/locale-archive\" else \"\";'
+      "LOCALE_ARCHIVE = if pkgs.stdenv.hostPlatform.isx86_64 && ",
+      "pkgs.stdenv.hostPlatform.isLinux then ",
+      "\"${pkgs.glibcLocales}/lib/locale/locale-archive\" else \"\";"
     )
   } else {
     stop("Operating System unsupported")

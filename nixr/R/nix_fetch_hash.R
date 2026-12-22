@@ -510,13 +510,11 @@ fetchlocal <- function(local_pkg) {
 
   its_imports <- paste(c("", its_imports), collapse = "\n          ")
 
+  # Remove rest of path from name first (parent directories may contain "_")
+  package_name <- basename(local_pkg)
+
   # Remove package version from name
-  package_name <- unlist(strsplit(local_pkg, split = "_"))
-
-  package_name <- package_name[1]
-
-  # Remove rest of path from name
-  package_name <- tail(unlist(strsplit(package_name, split = "/")), 1)
+  package_name <- unlist(strsplit(package_name, split = "_"))[1]
 
   sprintf(
     '
@@ -1602,11 +1600,11 @@ hash_url <- function(
   )
   tdir <- tempdir()
 
-  tmpdir <- paste0(
+  tmpdir <- file.path(
     tdir,
-    "_repo_hash_url_",
-    paste0(sample(letters, 5), collapse = "")
+    paste0("repo_hash_url_", paste0(sample(letters, 5), collapse = ""))
   )
+  on.exit(unlink(tmpdir, recursive = TRUE, force = TRUE), add = TRUE)
 
   path_to_folder <- tempfile(pattern = "file", tmpdir = tmpdir, fileext = "")
   dir.create(path_to_folder, recursive = TRUE)
@@ -2002,13 +2000,23 @@ hash_git_clone <- function(
   }
 
   tdir <- tempdir()
-  tmpdir <- paste0(
+  tmpdir <- file.path(
     tdir,
-    "_repo_hash_clone_",
-    paste0(sample(letters, 5), collapse = "")
+    paste0("repo_hash_clone_", paste0(sample(letters, 5), collapse = ""))
   )
   dir.create(tmpdir, recursive = TRUE)
   on.exit(unlink(tmpdir, recursive = TRUE, force = TRUE), add = TRUE)
+
+  old_git_prompt <- Sys.getenv("GIT_TERMINAL_PROMPT", unset = NA)
+  Sys.setenv(GIT_TERMINAL_PROMPT = "0")
+  on.exit(
+    if (is.na(old_git_prompt)) {
+      Sys.unsetenv("GIT_TERMINAL_PROMPT")
+    } else {
+      Sys.setenv(GIT_TERMINAL_PROMPT = old_git_prompt)
+    },
+    add = TRUE
+  )
 
   clone_url <- if (grepl("\\.git$", repo_url)) {
     repo_url
@@ -2020,30 +2028,32 @@ hash_git_clone <- function(
     {
       init_proc <- sys::exec_internal("git", c("init", tmpdir), error = FALSE)
       if (init_proc$status != 0) {
-        return(FALSE)
-      }
-      remote_proc <- sys::exec_internal(
-        "git",
-        c("-C", tmpdir, "remote", "add", "origin", clone_url),
-        error = FALSE
-      )
-      if (remote_proc$status != 0) {
-        return(FALSE)
-      }
-      fetch_proc <- sys::exec_internal(
-        "git",
-        c("-C", tmpdir, "fetch", "--depth", "1", "origin", commit),
-        error = FALSE
-      )
-      if (fetch_proc$status == 0) {
-        co_proc <- sys::exec_internal(
+        FALSE
+      } else {
+        remote_proc <- sys::exec_internal(
           "git",
-          c("-C", tmpdir, "checkout", "FETCH_HEAD"),
+          c("-C", tmpdir, "remote", "add", "origin", clone_url),
           error = FALSE
         )
-        co_proc$status == 0
-      } else {
-        FALSE
+        if (remote_proc$status != 0) {
+          FALSE
+        } else {
+          fetch_proc <- sys::exec_internal(
+            "git",
+            c("-C", tmpdir, "fetch", "--depth", "1", "origin", commit),
+            error = FALSE
+          )
+          if (fetch_proc$status == 0) {
+            co_proc <- sys::exec_internal(
+              "git",
+              c("-C", tmpdir, "checkout", "FETCH_HEAD"),
+              error = FALSE
+            )
+            co_proc$status == 0
+          } else {
+            FALSE
+          }
+        }
       }
     },
     error = function(e) FALSE

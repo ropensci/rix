@@ -89,7 +89,7 @@ for example \code{jl_conf = c("TidierData", "TidierPlots")}.}
 \item{ide}{Character, defaults to "none". If you wish to use RStudio to work
 interactively use "rstudio" or "rserver" for the server version. Use "code"
 for Visual Studio Code or "codium" for Codium, or "positron" for Positron.
-You can also use "radian", an interactive REPL. This will install a
+You can also use \code{"radian"} or \code{"arf"}, interactive R REPLs. This will install a
 project-specific version of the chosen editor which will be differrent than
 the one already present in your system (if any). For other editors or if
 you want to use an editor already installed on your system (which will
@@ -162,7 +162,7 @@ of R packages to be installed by Nix in that environment. It is also
 possible to use Positron by setting the \code{ide} argument to \code{"positron"}.
 Setting the \code{ide} argument to an editor will install it from Nix, meaning
 that each of your projects can have a dedicated IDE (or IDE version).
-\code{"radian"} and \code{"rserver"} are also options.
+\code{"arf"}, \code{"radian"} and \code{"rserver"} are also options.
 
 Instead of using Nix to install an IDE, you can also simply use the one you
 have already installed on your system, with the exception of RStudio which

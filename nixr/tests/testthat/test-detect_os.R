@@ -29,7 +29,8 @@ test_that("detect_os maps Windows to Linux and preserves Linux/Darwin", {
 
 test_that("generate_locale_archive returns exact lines and rejects other OS", {
   expected <- paste0(
-    'LOCALE_ARCHIVE = if pkgs.stdenv.hostPlatform.isx86_64 && pkgs.stdenv.isLinux then ',
+    "LOCALE_ARCHIVE = if pkgs.stdenv.hostPlatform.isx86_64 && ",
+    "pkgs.stdenv.hostPlatform.isLinux then ",
     '"${pkgs.glibcLocales}/lib/locale/locale-archive" else "";'
   )
   expect_identical(generate_locale_archive("Linux"), expected)

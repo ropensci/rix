@@ -10,7 +10,9 @@ generate_wrapped_pkgs(
   attrib,
   flag_git_archive,
   flag_rpkgs,
-  flag_local_r_pkgs
+  flag_local_r_pkgs,
+  py_conf = NULL,
+  flag_py_conf = ""
 )
 }
 \arguments{
@@ -27,6 +29,12 @@ Emacs. If other editors don't work, please open an issue.}
 \item{flag_rpkgs}{Character, are there any R packages at all?}
 
 \item{flag_local_r_pkgs}{Character, are there any local R packages at all?}
+
+\item{py_conf}{List or NULL, Python configuration with \code{py_version} and
+\code{py_pkgs}.}
+
+\item{flag_py_conf}{Character, \code{"pyconf"} if Python packages are requested,
+\code{""} otherwise.}
 }
 \description{
 Internal function that generates the string containing

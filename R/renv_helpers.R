@@ -69,19 +69,28 @@ renv2nix <- function(
     # unsupported_pkgs <- list()
     renv_lock_pkg_names <- names(renv_lock$Packages)
     for (i in seq_along(renv_lock$Packages)) {
-      if (renv_lock$Packages[[i]]$Source %in% c("Repository", "Bioconductor")) {
-        repo_pkgs[[renv_lock_pkg_names[i]]] <- renv_lock$Packages[[i]]
-      } else if (
-        renv_lock$Packages[[i]]$RemoteHost %in%
-          c("api.github.com", "gitlab.com")
+      remote_host <- renv_lock$Packages[[i]]$RemoteHost
+      if (
+        isTRUE(
+          renv_lock$Packages[[i]]$Source %in% c("Repository", "Bioconductor")
+        )
       ) {
+        repo_pkgs[[renv_lock_pkg_names[i]]] <- renv_lock$Packages[[i]]
+      } else if (isTRUE(remote_host %in% c("api.github.com", "gitlab.com"))) {
         remote_pkgs[[renv_lock_pkg_names[i]]] <- renv_lock$Packages[[i]]
       } else {
         # unsupported_pkgs[[renv_lock_pkg_names[i]]] <- renv_lock$Packages[[i]]
+        missing_remote_host <- length(remote_host) == 0L ||
+          identical(remote_host, "") ||
+          isTRUE(is.na(remote_host))
+        pkg_name <- renv_lock$Packages[[i]]$Package
+        if (length(pkg_name) == 0L || identical(pkg_name, "")) {
+          pkg_name <- renv_lock_pkg_names[i]
+        }
         warning(
-          renv_lock$Packages[[i]]$Package,
+          pkg_name,
           " has the unsupported remote host ",
-          renv_lock$Packages[[i]]$RemoteHost,
+          if (missing_remote_host) "(none)" else remote_host,
           " and will not be included in the Nix expression.",
           "\nSupported hosts are: ",
           paste0(c("api.github.com", "gitlab.com"), collapse = ", "),

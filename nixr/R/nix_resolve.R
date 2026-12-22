@@ -458,7 +458,7 @@ renv_remote_pkgs <- function(
   )
   # , "bitbucket", "git", "local", "svn", "url", "version", "cran", "bioc"
   supported_pkg_hosts <- c("api.github.com", "gitlab.com")
-  if (!(is.null(host) || (host %in% supported_pkg_hosts))) {
+  if (!(is.null(host) || isTRUE(host %in% supported_pkg_hosts))) {
     stop("Unsupported remote host: ", host)
   }
   initial_host_state <- host
@@ -466,28 +466,32 @@ renv_remote_pkgs <- function(
   names(git_pkgs) <- names(renv_lock_remote_pkgs)
   for (i in seq_along(renv_lock_remote_pkgs)) {
     renv_lock_pkg_info <- renv_lock_remote_pkgs[[i]]
+    pkg_remote_host <- renv_lock_pkg_info$RemoteHost
+    missing_remote_host <- length(pkg_remote_host) == 0L ||
+      identical(pkg_remote_host, "") ||
+      isTRUE(is.na(pkg_remote_host))
     if (is.null(host)) {
-      if (is.null(renv_lock_pkg_info$RemoteHost)) {
+      if (missing_remote_host) {
         stop(
           "Not a package installed from a remote outside of the main package repositories\n",
           "renv_remote_pkgs() only handles pkgs where RemoteHost is specified"
         )
-      } else if (renv_lock_pkg_info$RemoteHost %in% supported_pkg_hosts) {
-        host <- renv_lock_pkg_info$RemoteHost
+      } else if (isTRUE(pkg_remote_host %in% supported_pkg_hosts)) {
+        host <- pkg_remote_host
       } else {
         stop(
           renv_lock_pkg_info$Package,
           " has unsupported remote host: ",
-          renv_lock_pkg_info$RemoteHost,
+          pkg_remote_host,
           "\nSupported hosts are: ",
           paste0(supported_pkg_hosts, collapse = ", ")
         )
       }
     } else {
-      if (host != renv_lock_pkg_info$RemoteHost) {
+      if (!identical(host, pkg_remote_host)) {
         stop(
           "Remote host (",
-          renv_lock_pkg_info$RemoteHost,
+          if (missing_remote_host) "none" else pkg_remote_host,
           ") of ",
           renv_lock_pkg_info$Package,
           " does not match the provided host (",
