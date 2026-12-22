@@ -35,9 +35,9 @@ jobs:
         nix-build --quiet ./inst/extdata/default.nix
         nix-shell --quiet ./inst/extdata/default.nix
 
-  run-x86_64-darwin:
-    name: nix builder for MacOS X86_64
-    runs-on: macos-15-intel
+  run-arm64-darwin:
+    name: nix builder for MacOS ARM64
+    runs-on: macos-latest
     steps:
     - uses: actions/checkout@v4
     - name: Install Nix
