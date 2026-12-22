@@ -34,7 +34,7 @@ testthat::test_that("get_git_regex() returns patterns for github, gitlab, and cu
 testthat::test_that("nix_sri_hash() rejects empty or nonexistent paths before calling Nix", {
   testthat::expect_error(
     nix_sri_hash(character(0)),
-    "does not exist"
+    "must be a character scalar|does not exist"
   )
   testthat::expect_error(
     nix_sri_hash(file.path(tempdir(), "definitely_missing_dir_xyz")),

@@ -40,11 +40,14 @@ Depends:
     R (>= 2.10)
 Imports:
     codetools,
-    curl,
-    jsonlite,
+    nixr,
     sys,
+    tools,
     utils
+Remotes:
+    rstats-on-nix/nixr@fc8925d23f6c106a8923952d36933dad187faedd
 Suggests:
+    jsonlite,
     knitr,
     rmarkdown,
     testthat
