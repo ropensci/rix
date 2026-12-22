@@ -464,34 +464,45 @@ generate_locale_variables <- function() {
 #' the correct Nix expression to get wrapped packages.
 #' @param ide Character, defaults to "other". If you wish to use RStudio to work
 #'   interactively use "rstudio" or "rserver" for the server version. Use "code"
-#'   for Visual Studio Code. You can also use "radian", an interactive REPL. For
-#'   other editors, use "other". This has been tested with RStudio, VS Code and
-#'   Emacs. If other editors don't work, please open an issue.
+#'   for Visual Studio Code. You can also use "radian" or "arf", interactive
+#'   REPLs. For other editors, use "other". This has been tested with RStudio,
+#'   VS Code and Emacs. If other editors don't work, please open an issue.
 #' @param attrib Character, set the correct wrapper for the Nix expression.
 #' @param flag_git_archive Character, are there R packages from GitHub at all?
 #' @param flag_rpkgs Character, are there any R packages at all?
 #' @param flag_local_r_pkgs Character, are there any local R packages at all?
+#' @param py_conf List. A list of two elements, `py_version` and `py_pkgs`.
+#'   `py_version` must be of the form `"3.12"` for Python 3.12 and `py_pkgs`
+#'   must be an atomic vector of package names, for example
+#'   `py_pkgs = c("polars", "plotnine", "great-tables")`.
+#' @param flag_py_conf Character, are there any Python packages at all?
 #' @noRd
 generate_wrapped_pkgs <- function(
   ide,
   attrib,
   flag_git_archive,
   flag_rpkgs,
-  flag_local_r_pkgs
+  flag_local_r_pkgs,
+  py_conf,
+  flag_py_conf
 ) {
-  if (flag_rpkgs == "") {
+  if (
+    !any(nzchar(c(flag_rpkgs, flag_git_archive, flag_local_r_pkgs))) &&
+      ide != "arf"
+  ) {
     return(NULL)
   } else if (ide %in% names(attrib)) {
     sprintf(
       "
   wrapped_pkgs = pkgs.%s.override {
-    packages = pkgs.lib.flatten [ %s %s %s ];
+    packages = pkgs.lib.flatten [ %s %s %s ];%s
   };
 ",
       attrib[ide],
       flag_git_archive,
       flag_rpkgs,
-      flag_local_r_pkgs
+      flag_local_r_pkgs,
+      generate_radian_py_override(ide, py_conf, flag_py_conf)
     )
   } else {
     NULL
@@ -639,5 +650,43 @@ generate_py_shell_hook <- function(py_conf, system_pkgs) {
     paste(hooks, collapse = "\n    ")
   } else {
     ""
+  }
+}
+
+#' Helper to sync radian's Python version with `py_conf`
+#'
+#' Sets `radian`'s Python version to match the one requested in `py_conf` so
+#' that `{reticulate}` inside `radian` uses the requested Python version rather
+#' than `radian`'s default Python. Handles both newer nixpkgs (where `radian`
+#' is a top-level package taking `python3Packages`) and older nixpkgs (where
+#' `radian` lives under `python3XXPackages`).
+#' @param ide Character, IDE selected by the user.
+#' @param py_conf List. A list containing `py_version` and `py_pkgs`.
+#'   `py_version` must be of the form `"3.12"` for Python 3.12 and `py_pkgs`
+#'   must be an atomic vector of package names, for example
+#'   `py_pkgs = c("polars", "plotnine", "great-tables")`.
+#' @param flag_py_conf Character, are there any Python packages at all?
+#' @noRd
+generate_radian_py_override <- function(
+  ide,
+  py_conf,
+  flag_py_conf
+) {
+  if (ide != "radian" || flag_py_conf == "") {
+    ""
+  } else {
+    py_pkgs_attr <- paste0(
+      "python",
+      gsub("\\.", "", py_conf$py_version),
+      "Packages"
+    )
+    paste0(
+      "\n    radian = if pkgs ? radian then pkgs.radian.override { ",
+      "python3Packages = pkgs.",
+      py_pkgs_attr,
+      "; } else pkgs.",
+      py_pkgs_attr,
+      ".radian;"
+    )
   }
 }

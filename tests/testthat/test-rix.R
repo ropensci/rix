@@ -399,13 +399,14 @@ testthat::test_that("rix(), bleeding-edge", {
 })
 
 testthat::test_that("rix(), frozen-edge", {
+  testthat::skip_on_cran()
   skip_if_not(nix_shell_available())
   # because of the sed command, this will only work on Linux
   skip_if(Sys.info()["sysname"] != "Linux")
 
   tmpdir <- tempdir()
 
-  path_default_nix <- paste0(
+  path_default_nix <- file.path(
     tmpdir,
     paste0(sample(letters, 5), collapse = "")
   )
@@ -413,15 +414,16 @@ testthat::test_that("rix(), frozen-edge", {
   path_default_nix <- normalizePath(path_default_nix)
   on.exit(
     {
-      system(
-        paste0(
-          "sed -i 's/",
-          frozen_edge_commit,
-          "/REVISION/' _snaps/rix/frozen-edge_default.nix"
+      if (exists("frozen_edge_commit")) {
+        system(
+          paste0(
+            "sed -i 's/",
+            frozen_edge_commit,
+            "/REVISION/' _snaps/rix/frozen-edge_default.nix"
+          )
         )
-      )
-      unlink(path_default_nix, recursive = TRUE, force = FALSE)
-      unlink(tmpdir, recursive = TRUE, force = FALSE)
+      }
+      unlink(path_default_nix, recursive = TRUE, force = TRUE)
     },
     add = TRUE
   )

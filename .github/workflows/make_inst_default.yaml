@@ -15,7 +15,7 @@ jobs:
      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Create this folder to silence warning
         run: mkdir -p ~/.nix-defexpr/channels
@@ -23,7 +23,7 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@main
 
-      - uses: cachix/cachix-action@v15
+      - uses: cachix/cachix-action@v18
         with:
           name: rstats-on-nix
 
@@ -55,7 +55,7 @@ jobs:
 
       - name: Create Pull Request
         if: env.PR_NUMBER == ''
-        uses: peter-evans/create-pull-request@v6
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: update_default.nix
           title: 'Update default.nix'

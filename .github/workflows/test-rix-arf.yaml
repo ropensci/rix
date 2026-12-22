@@ -1,0 +1,48 @@
+# Integration test for installing packages wrapped by arf
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+name: test-rix-arf
+
+permissions:
+  contents: read
+
+jobs:
+  arf:
+    runs-on: ${{ matrix.os }}
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create this folder to silence warning
+        run: mkdir -p ~/.nix-defexpr/channels
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - uses: cachix/cachix-action@v18
+        with:
+          name: rstats-on-nix
+          authToken: '${{ secrets.CACHIX_AUTH }}'
+
+      - name: Generate default.nix with arf
+        run: |
+          nix-shell --quiet default.nix --run "Rscript -e \"devtools::load_all(); rix(date = '2026-12-07', r_pkgs = c('dplyr'), ide = 'arf', project_path = 'arf_test', overwrite = TRUE)\""
+
+      - name: Check generated default.nix
+        run: cat arf_test/default.nix
+
+      - name: Build default.nix
+        run: nix-build --quiet arf_test/default.nix
+
+      - name: Verify arf runs in nix-shell
+        run: |
+          nix-shell --quiet --pure arf_test/default.nix --run "arf --version && Rscript -e 'stopifnot(requireNamespace(\"dplyr\", quietly = TRUE))'"

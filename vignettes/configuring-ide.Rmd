@@ -468,13 +468,13 @@ sudo apt install -y emacs
 ```
 
 Because you’re using the Emacs from your operating system, generate `default.nix`
-shells by setting `ide = "other"`:
+shells by setting `ide = "none"`:
 
 ```{r, eval = FALSE}
 rix(
   date = ...,
   r_pkgs = c(...), # whatever packages you need
-  ide = "other",
+  ide = "none",
   ...
 )
 ```
@@ -560,6 +560,36 @@ of through WSLg, as there is a bug in WSLg that prevents modifier keys like
 [AltGr](https://github.com/microsoft/wslg/issues/890) from working properly. This is
 quite problematic with Emacs, so we recommend using it in cli mode using `emacs
 -nw`.
+
+## Interactive R consoles: arf and radian
+
+If you prefer working from a terminal with an enhanced R REPL instead of a full
+GUI editor, `{rix}` supports both
+[arf](https://github.com/eitsupi/arf) (Alternative R Frontend, written in Rust)
+and [radian](https://github.com/randy3k/radian) (written in Python) directly via
+the `ide` argument:
+
+```{r, eval = FALSE}
+rix(
+  date = "2026-12-22",
+  r_pkgs = c("dplyr", "ggplot2"),
+  ide = "arf", # or "radian"
+  project_path = ".",
+  overwrite = TRUE
+)
+```
+
+After building the environment with `nix-build` and dropping into the shell with
+`nix-shell`, run `arf` (or `radian`) to launch the console with all declared R
+packages available. You can also pass `shell_hook = "arf"` (or
+`shell_hook = "radian"`) to launch the console automatically when entering
+`nix-shell`.
+
+- `ide = "arf"` is available from `2026-10-13` (R 4.6.1) onward and has no
+  Python runtime dependency.
+- When `ide = "radian"` is combined with `py_conf`, `{rix}` automatically syncs
+  `radian`'s Python version with `py_conf$py_version` so that `{reticulate}`
+  uses the requested Python version and packages.
 
 ## Making a launcher to start your editor
 
