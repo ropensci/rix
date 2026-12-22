@@ -15,7 +15,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: DeterminateSystems/nix-installer-action@main
 
     - name: Set branch_date as today
@@ -62,7 +62,7 @@ jobs:
 
     - name: Create Pull Request
       if: env.PR_NUMBER == ''
-      uses: peter-evans/create-pull-request@v6
+      uses: peter-evans/create-pull-request@v8
       with:
         branch: available_dates
         title: 'Update available dates'

@@ -14,7 +14,7 @@ jobs:
     name: nix builder for Ubuntu
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - name: Create this folder to silence warning
       run: mkdir -p ~/.nix-defexpr/channels
@@ -22,7 +22,7 @@ jobs:
     - name: Install Nix
       uses: DeterminateSystems/nix-installer-action@main
 
-    - uses: cachix/cachix-action@v15
+    - uses: cachix/cachix-action@v18
       with:
         name: rstats-on-nix
         # If you chose signing key for write access
@@ -41,7 +41,7 @@ jobs:
     # https://github.com/DeterminateSystems/nix-installer-action/blob/main/.github/workflows/ci.yml
     runs-on: macos-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Install Nix
       uses: DeterminateSystems/nix-installer-action@main
     - name: Run `nix-build ./inst/extdata/default.nix`
