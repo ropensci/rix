@@ -45,6 +45,8 @@ jobs:
           nix-shell --quiet --pure radian_py_test/default.nix --run '
             radian --no-save --no-restore << "EOF"
           library(reticulate)
+          cfg <- py_config()
+          print(cfg)
           ver <- as.character(py_version())
           has_numpy <- py_module_available("numpy")
           cat("PY_VER:", ver, "NUMPY:", has_numpy, "\n")
