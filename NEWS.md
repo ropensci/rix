@@ -2,6 +2,14 @@
 
 ## Bug fixes
 
+- `rix()`: when `ide = "radian"` is combined with `py_conf`, `radianWrapper`
+  now overrides `radian` to use the Python version requested in `py_conf`
+  (compatible with both pre- and post-June-2025 `nixpkgs`, where `radian` moved
+  from `python3XXPackages.radian` to top-level `pkgs.radian`), ensuring
+  `{reticulate}` inside `radian` uses the requested Python version and
+  packages. `tar_nix_ga()`'s `run-pipeline.yaml` also strips the `radian =`
+  override line when replacing `radianWrapper` with `rWrapper`. By
+  @code-instable, see #508.
 - `renv2nix()`: packages without a `RemoteHost` field (such as `Source = "Local"`)
   or with an empty/missing `Source` or `RemoteHost` no longer cause an
   `argument is of length zero` error; they now emit a warning reporting `(none)`
