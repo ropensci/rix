@@ -486,7 +486,10 @@ generate_wrapped_pkgs <- function(
   py_conf,
   flag_py_conf
 ) {
-  if (flag_rpkgs == "" && ide != "arf") {
+  if (
+    !any(nzchar(c(flag_rpkgs, flag_git_archive, flag_local_r_pkgs))) &&
+      ide != "arf"
+  ) {
     return(NULL)
   } else if (ide %in% names(attrib)) {
     sprintf(

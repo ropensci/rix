@@ -22,8 +22,9 @@ detect_os <- function() {
 generate_locale_archive <- function(os) {
   if (os == "Linux" || os == "Darwin") {
     paste0(
-      'LOCALE_ARCHIVE = if pkgs.stdenv.hostPlatform.isx86_64 && pkgs.stdenv.isLinux then ',
-      '\"${pkgs.glibcLocales}/lib/locale/locale-archive\" else \"\";'
+      "LOCALE_ARCHIVE = if pkgs.stdenv.hostPlatform.isx86_64 && ",
+      "pkgs.stdenv.hostPlatform.isLinux then ",
+      "\"${pkgs.glibcLocales}/lib/locale/locale-archive\" else \"\";"
     )
   } else {
     stop("Operating System unsupported")

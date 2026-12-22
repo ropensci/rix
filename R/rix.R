@@ -322,9 +322,16 @@ before continuing."
     )
   }
 
-  if (!is.null(jl_conf) && date < as.Date("2025-09-04")) {
+  if (
+    !is.null(jl_conf) &&
+      ((!is.null(date) && as.Date(date) < as.Date("2025-09-04")) ||
+        (is.null(date) &&
+          !is.null(r_ver) &&
+          grepl("^[0-9]+\\.[0-9]+\\.[0-9]+$", r_ver) &&
+          package_version(r_ver) < package_version("4.5.1")))
+  ) {
     warning(
-      "Julia support is only guaranteed from 2025-09-04 onward.",
+      "Julia support is only guaranteed from 2025-09-04 onward. ",
       "If environment building fails, try using a later date."
     )
   }
@@ -355,8 +362,11 @@ before continuing."
     message_type != "quiet" &&
       Sys.info()["sysname"] == "Darwin" &&
       ide == "rstudio" &&
-      ((r_ver < "4.4.3" && is.null(date)) ||
-        (is.null(r_ver) && date < as.Date("2025-02-28")))
+      ((!is.null(date) && as.Date(date) < as.Date("2025-02-28")) ||
+        (is.null(date) &&
+          !is.null(r_ver) &&
+          grepl("^[0-9]+\\.[0-9]+\\.[0-9]+$", r_ver) &&
+          package_version(r_ver) < package_version("4.4.3")))
   ) {
     warning(
       "Your operating system is detected as macOS, but you selected 'rstudio'
@@ -463,7 +473,10 @@ for more details."
   # If there are wrapped packages (for example for RStudio), passes the "wrapped_pkgs"
   # to buildInputs
   flag_wrapper <- if (
-    ide %in% names(attrib) && (flag_rpkgs != "" || ide == "arf")
+    ide %in%
+      names(attrib) &&
+      (any(nzchar(c(flag_rpkgs, flag_git_archive, flag_local_r_pkgs))) ||
+        ide == "arf")
   ) {
     "wrapped_pkgs"
   } else {

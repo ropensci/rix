@@ -180,3 +180,32 @@ testthat::test_that("rix() with empty julia version", {
     name = "julia_default_empty_version.nix",
   )
 })
+
+testthat::test_that("rix() with jl_conf and r_ver works without crashing", {
+  tmpdir <- tempfile("rix-test-jl-rver-")
+  dir.create(tmpdir)
+  on.exit(unlink(tmpdir, recursive = TRUE, force = TRUE), add = TRUE)
+
+  testthat::expect_no_warning(
+    rix(
+      r_ver = "4.6.2",
+      jl_conf = list(jl_version = "1.10", jl_pkgs = "TidierData"),
+      ide = "none",
+      project_path = tmpdir,
+      overwrite = TRUE,
+      message_type = "quiet"
+    )
+  )
+
+  testthat::expect_warning(
+    rix(
+      r_ver = "4.5.0",
+      jl_conf = list(jl_version = "1.10", jl_pkgs = "TidierData"),
+      ide = "none",
+      project_path = tmpdir,
+      overwrite = TRUE,
+      message_type = "quiet"
+    ),
+    "Julia support is only guaranteed from 2025-09-04 onward."
+  )
+})

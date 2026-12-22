@@ -9,6 +9,22 @@
 
 ## Bug fixes
 
+- `hash_url()` / `hash_git_clone()`: temporary directories are now created
+  inside `tempdir()` via `file.path()` and cleaned up on exit (eliminating
+  `/tmp` detritus during `R CMD check`), and `hash_git_clone()` sets
+  `GIT_TERMINAL_PROMPT=0` during `git` fallback calls so failed or private
+  repository lookups fail fast instead of hanging on an interactive credential
+  prompt, and fixes early `return(FALSE)` calls inside `tryCatch()`.
+- `rix()`: replaced deprecated `pkgs.stdenv.isLinux` with
+  `pkgs.stdenv.hostPlatform.isLinux` in generated `LOCALE_ARCHIVE` expressions,
+  eliminating Nix evaluation deprecation warnings.
+- `rix()`: fixed a crash (`missing value where TRUE/FALSE needed`) when using
+  `jl_conf` together with `r_ver` instead of `date`, and updated version
+  comparisons in the Julia and macOS RStudio warnings to use
+  `package_version()`.
+- `rix()`: `wrapped_pkgs` is now properly generated for wrapped IDEs
+  (`"rstudio"`, `"rserver"`, `"radian"`, `"arf"`) even when only `git_pkgs`,
+  `local_r_pkgs`, or archived `r_pkgs` (`"pkg@version"`) are requested.
 - `rix()`: when `ide = "radian"` is combined with `py_conf`, `radianWrapper`
   now overrides `radian` to use the Python version requested in `py_conf`
   (compatible with both pre- and post-June-2025 `nixpkgs`, where `radian` moved
