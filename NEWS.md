@@ -1,5 +1,12 @@
 # rix 0.20.0 (2026-xx-xx)
 
+## Internal changes
+
+- Extracted low-level Nix CLI, expression fragment, fetching/hashing, snapshot
+  resolution, Cachix configuration, and `.Rprofile` helpers into the standalone
+  `{nixr}` package (`rstats-on-nix/nixr`); `{rix}` now imports and delegates to
+  `{nixr}` while preserving its public API.
+
 
 # rix 0.19.0 (2026-12-22)
 
