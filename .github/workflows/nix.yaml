@@ -44,6 +44,12 @@ jobs:
     - uses: actions/checkout@v7
     - name: Install Nix
       uses: DeterminateSystems/nix-installer-action@main
+
+    - uses: cachix/cachix-action@v18
+      with:
+        name: rstats-on-nix
+        authToken: '${{ secrets.CACHIX_AUTH }}'
+
     - name: Run `nix-build ./inst/extdata/default.nix`
       run: |
         nix-build --quiet ./inst/extdata/default.nix
