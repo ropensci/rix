@@ -10,7 +10,8 @@ fetchgits(git_pkgs, ..., .depth = 0L)
 \arguments{
 \item{git_pkgs}{A list of three elements: "package_name", the name of the
 package, "repo_url", the repository's url and "commit", the commit hash of
-interest. This argument can also be a list of lists of these three elements.}
+interest. This argument can also be a list of lists of these three elements,
+or NULL when there are no Git packages.}
 
 \item{...}{Further arguments passed down to methods.}
 

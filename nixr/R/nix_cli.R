@@ -19,20 +19,40 @@
 remove_r_libs_user <- function() {
   current_paths <- .libPaths()
   userlib_paths <- Sys.getenv("R_LIBS_USER")
-  user_dir <- grep(paste(userlib_paths, collapse = "|"), current_paths)
-  match <- length(user_dir) != 0L
-  if (isTRUE(match)) {
-    new_paths <- current_paths[-user_dir]
+  stopifnot(
+    "`.libPaths()` must be a character vector." = is.character(current_paths),
+    "`R_LIBS_USER` must be a character scalar." = is.character(userlib_paths) &&
+      length(userlib_paths) == 1L
+  )
+  if (!nzchar(userlib_paths)) {
+    return(invisible(current_paths))
+  }
+  userlib_paths <- strsplit(
+    userlib_paths,
+    split = .Platform$path.sep,
+    fixed = TRUE
+  )[[1]]
+  userlib_paths <- userlib_paths[nzchar(userlib_paths)]
+  if (length(userlib_paths) == 0L) {
+    return(invisible(current_paths))
+  }
+  userlib_paths <- path.expand(userlib_paths)
+  userlib_paths <- normalizePath(
+    userlib_paths,
+    winslash = "/",
+    mustWork = FALSE
+  )
+  # Literal path equality avoids regex matching on metacharacters or an empty
+  # R_LIBS_USER removing every library path.
+  is_userlib <- current_paths %in% userlib_paths
+  updated_paths <- if (any(is_userlib)) {
+    .libPaths(current_paths[!is_userlib])
+  } else {
+    current_paths
   }
   # sets new library path without user library, making nix-R pure at
   # run-time
-  invisible({
-    if (isTRUE(match)) {
-      .libPaths(new_paths)
-    } else {
-      .libPaths()
-    }
-  })
+  invisible(updated_paths)
 }
 
 #' Set `LD_LIBRARY_PATH` to `""`.
@@ -76,7 +96,9 @@ poll_sys_proc_blocking <- function(
   stopifnot(
     "`cmd` must be a character scalar." = is.character(cmd) &&
       length(cmd) == 1L,
-    "`proc` must be a list." = is.list(proc)
+    "`proc` must be a list." = is.list(proc),
+    "`proc$status` must be a numeric scalar." = is.numeric(proc$status) &&
+      length(proc$status) == 1L
   )
   what <- match.arg(what, choices = c("nix-build", "expr", "nix-hash"))
   message_type <- match.arg(
@@ -91,7 +113,7 @@ poll_sys_proc_blocking <- function(
       cat(paste0("\n==> ", sys::as_text(proc$stdout)))
       cat(paste0("\n==> `", what, "` succeeded!", "\n"))
     } else {
-      msg <- nix_build_exit_msg()
+      msg <- nix_build_exit_msg(status)
       cat(paste0("`", cmd, "`", " failed with ", msg))
     }
   }

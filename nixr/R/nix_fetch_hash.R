@@ -566,7 +566,8 @@ fetchlocals <- function(local_r_pkgs) {
 #' to handle multiple packages
 #' @param git_pkgs A list of three elements: "package_name", the name of the
 #' package, "repo_url", the repository's url and "commit", the commit hash of
-#' interest. This argument can also be a list of lists of these three elements.
+#' interest. This argument can also be a list of lists of these three elements,
+#' or NULL when there are no Git packages.
 #' @param ... Further arguments passed down to methods.
 #' @param .depth Integer recursion depth for remote dependency resolution.
 #' @return A character. The Nix definition to download and build the R package
@@ -574,12 +575,18 @@ fetchlocals <- function(local_r_pkgs) {
 #' @export
 fetchgits <- function(git_pkgs, ..., .depth = 0L) {
   stopifnot(
-    "`git_pkgs` must be a list." = is.list(git_pkgs),
+    "`git_pkgs` must be NULL or a list." = is.null(git_pkgs) ||
+      is.list(git_pkgs),
     "`.depth` must be a non-negative integer scalar." = is.numeric(.depth) &&
       length(.depth) == 1L &&
       .depth >= 0L,
     "Remote dependency recursion exceeded 10 levels." = .depth <= 10L
   )
+  # No git packages means no cache read or fetch work; an empty expression lets
+  # callers combine it with archive package definitions.
+  if (is.null(git_pkgs) || length(git_pkgs) == 0L) {
+    return("")
+  }
   # Check if ignore_remotes_cache was passed
   # If not passed, ignore_remotes_cache is FALSE
   args <- list(...)

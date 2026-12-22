@@ -225,6 +225,23 @@ testthat::test_that("Test fetchzips works", {
   )
 })
 
+testthat::test_that("fetchgits() and fetchzips() handle NULL input", {
+  testthat::expect_identical(fetchgits(NULL), "")
+  testthat::expect_identical(fetchzips(NULL), "")
+})
+
+testthat::test_that("fetchpkgs() accepts NULL git_pkgs with archive packages", {
+  result <- testthat::with_mocked_bindings(
+    fetchpkgs(NULL, c("AER@1.2-8", "dplyr@0.8.0")),
+    fetchzips = function(archive_pkgs) {
+      paste0("archive:", paste(archive_pkgs, collapse = ","))
+    },
+    .package = "nixr"
+  )
+
+  testthat::expect_identical(result, " archive:AER@1.2-8,dplyr@0.8.0")
+})
+
 testthat::test_that("Test fetchpkgs works", {
   testthat::skip_on_cran()
   skip_if_not(nix_shell_available())
