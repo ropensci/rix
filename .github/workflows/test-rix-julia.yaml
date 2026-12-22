@@ -32,7 +32,7 @@ jobs:
 
       - name: Generate default.nix with Julia packages
         run: |
-          nix-shell --quiet default.nix --run "Rscript -e \"devtools::load_all(); rix(date = '2026-12-07', r_pkgs = c('dplyr'), jl_conf = list(jl_version = 'lts', jl_pkgs = c('Example')), ide = 'none', project_path = 'julia_test', overwrite = TRUE)\""
+          nix-shell --quiet default.nix --run "Rscript -e \"devtools::load_all(); rix(date = '2026-12-07', r_pkgs = c('dplyr'), jl_conf = list(jl_version = '', jl_pkgs = c('Example')), ide = 'none', project_path = 'julia_test', overwrite = TRUE)\""
 
       - name: Check generated default.nix
         run: cat julia_test/default.nix
