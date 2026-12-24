@@ -44,7 +44,7 @@ testthat::test_that("generate_git_nix_expression() handles public and private re
       package_name = "demo",
       repo_url = "https://github.com/user/demo",
       commit = "abcdef1234567890",
-      sri_hash = NULL,
+      sri_hash = "",
       imports = "dplyr",
       remotes = list(),
       private = TRUE
@@ -57,7 +57,7 @@ testthat::test_that("generate_git_nix_expression() handles public and private re
       package_name = "demo",
       repo_url = "git@github.com:user/demo.git",
       commit = "abcdef1234567890",
-      sri_hash = NULL,
+      sri_hash = "",
       imports = "dplyr",
       remotes = list(),
       private = TRUE

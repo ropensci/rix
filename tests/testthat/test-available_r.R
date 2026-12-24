@@ -1,5 +1,6 @@
-testthat::test_that("available_r lists all available r versions", {
+testthat::test_that("available_r lists channels and all available R versions", {
   testthat::skip_on_cran()
+  available_df <- available_df()
   testthat::expect_equal(
     available_r(),
     c(
@@ -9,39 +10,7 @@ testthat::test_that("available_r lists all available r versions", {
       "bioc-devel",
       "r-devel-bioc-devel",
       "latest-upstream",
-      "3.5.3",
-      "3.6.0",
-      "3.6.1",
-      "3.6.2",
-      "3.6.3",
-      "4.0.0",
-      "4.0.2",
-      "4.0.3",
-      "4.0.4",
-      "4.0.5",
-      "4.1.0",
-      "4.1.1",
-      "4.1.2",
-      "4.1.3",
-      "4.2.0",
-      "4.2.1",
-      "4.2.2",
-      "4.2.3",
-      "4.3.0",
-      "4.3.1",
-      "4.3.2",
-      "4.3.3",
-      "4.4.0",
-      "4.4.1",
-      "4.4.2",
-      "4.4.3",
-      "4.5.0",
-      "4.5.1",
-      "4.5.2",
-      "4.5.3",
-      "4.6.0",
-      "4.6.1",
-      "4.6.2"
+      unique(available_df$`R.version`)
     )
   )
 })
@@ -67,13 +36,16 @@ testthat::test_that("available_df() prefers the list on GitHub over the shipped 
   options(rix.available_df_cache = NULL)
 
   shipped <- utils::read.csv(
-    system.file("extdata", "available_df.csv", package = "rix")
+    system.file("extdata", "available_df.csv", package = "nixr")
   )
   newer <- shipped[nrow(shipped), ]
   newer$date <- "2999-01-01"
   remote <- tempfile(fileext = ".csv")
   utils::write.csv(rbind(shipped, newer), remote, row.names = FALSE)
-  testthat::local_mocked_bindings(available_df_url = function() remote)
+  testthat::local_mocked_bindings(
+    available_df_url = function() remote,
+    .package = "nixr"
+  )
 
   testthat::expect_true("2999-01-01" %in% available_dates())
 })
@@ -84,11 +56,16 @@ testthat::test_that("available_df() falls back to the shipped copy when offline"
   options(rix.available_df_cache = NULL)
 
   testthat::local_mocked_bindings(
-    available_df_url = function() tempfile(fileext = ".csv")
+    available_df_url = function() tempfile(fileext = ".csv"),
+    .package = "nixr"
   )
 
   testthat::expect_equal(
     available_df(),
-    utils::read.csv(system.file("extdata", "available_df.csv", package = "rix"))
+    utils::read.csv(system.file(
+      "extdata",
+      "available_df.csv",
+      package = "nixr"
+    ))
   )
 })

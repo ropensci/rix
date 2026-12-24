@@ -48,7 +48,7 @@ jobs:
             system2(\"git\", c(\"-C\", repo_dir, \"commit\", \"-m\", \"init\"))
             sha <- trimws(system2(\"git\", c(\"-C\", repo_dir, \"rev-parse\", \"HEAD\"), stdout = TRUE))
 
-            res <- rix:::hash_git_clone(paste0(\"file://\", repo_dir), sha)
+            res <- nixr::hash_git_clone(paste0(\"file://\", repo_dir), sha)
             stopifnot(
               grepl(\"^sha256-\", res\$sri_hash),
               identical(res\$deps\$package, \"clonepkg\"),

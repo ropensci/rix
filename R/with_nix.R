@@ -310,7 +310,7 @@ with_nix <- function(
     proc <- sys::exec_background(cmd = "nix-shell", cmd_rnix_deparsed)
 
     poll_sys_proc_nonblocking(
-      cmd = cmd_rnix_deparsed,
+      cmd = "nix-shell",
       proc,
       what = "expr",
       message_type
@@ -332,7 +332,7 @@ with_nix <- function(
     out <- readRDS(file = file.path(temp_dir, "_out.Rds"))
   } else if (program == "shell") {
     status <- poll_sys_proc_blocking(
-      cmd = shell_cmd,
+      cmd = "nix-shell",
       proc,
       what = "expr",
       message_type

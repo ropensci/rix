@@ -1,5 +1,6 @@
 #' zzz Global Imports
 #' @noRd
+#' @import nixr
 #' @importFrom utils data
 utils::globalVariables(c(
   "sysdata",

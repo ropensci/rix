@@ -5,7 +5,8 @@ testthat::test_that("make_nixpkgs_url() resolves dates, R versions, and branch r
 
   # Force offline fallback to the shipped available_df.csv
   testthat::local_mocked_bindings(
-    available_df_url = function() tempfile(fileext = ".csv")
+    available_df_url = function() tempfile(fileext = ".csv"),
+    .package = "nixr"
   )
 
   by_date <- make_nixpkgs_url(date = "2026-12-07")

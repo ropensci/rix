@@ -35,10 +35,8 @@ jobs:
         nix-build --quiet ./inst/extdata/default.nix
         nix-shell --quiet ./inst/extdata/default.nix
 
-  run-darwin:
-    name: nix builder for MacOS 
-    # the DeterminateSystems action currently uses macos-14
-    # https://github.com/DeterminateSystems/nix-installer-action/blob/main/.github/workflows/ci.yml
+  run-arm64-darwin:
+    name: nix builder for MacOS ARM64
     runs-on: macos-latest
     steps:
     - uses: actions/checkout@v7

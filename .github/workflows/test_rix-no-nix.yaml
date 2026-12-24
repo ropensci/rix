@@ -28,6 +28,8 @@ jobs:
         with:
           extra-packages: any::rcmdcheck
           needs: check
+      - name: Install embedded nixr package
+        run: R CMD INSTALL --no-multiarch nixr
       - uses: r-lib/actions/check-r-package@v2
         with:
           args: 'c("--no-manual")'

@@ -1,0 +1,30 @@
+Package: nixr
+Title: Low-Level Building Blocks for Nix-Based R Environments
+Version: 0.0.0.9000
+Authors@R: c(
+    person(given = "Bruno", family = "Rodrigues", email = "bruno@brodrigues.co", role = c("aut", "cre"),
+           comment = c(ORCID = "0000-0002-3211-3689")),
+    person(given = "Philipp", family = "Baumann", email = "baumann-philipp@protonmail.com", role = "aut",
+           comment = c(ORCID = "0000-0002-3194-8975"))
+  )
+Description: Low-level Nix building blocks extracted from 'rix': Nix CLI
+    probes and process helpers, Nix expression fragments, package
+    resolution, fetch and hash helpers, nix.conf configuration internals,
+    and runtime-pure '.Rprofile' helpers. Shared by 'rix', 'rixpress' and
+    'rixflake'.
+License: GPL (>= 3)
+URL: https://github.com/rstats-on-nix/nixr
+BugReports: https://github.com/rstats-on-nix/nixr/issues
+Imports:
+    curl,
+    jsonlite,
+    stats,
+    sys,
+    tools,
+    utils
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.1
